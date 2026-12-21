@@ -52,13 +52,17 @@ function tone(mins, alert) {
 
 // ---- data: tiles, arrivals, alerts ----
 const TILE_URL = "https://raw.githubusercontent.com/Dougloness92/carris-widget-live/main/data/tiles/";
+const META_URL = "https://raw.githubusercontent.com/Dougloness92/carris-widget-live/main/data/meta.json";
 const API = "https://api.carrismetropolitana.pt/v2";
 const SITE = "https://www.carrismetropolitana.pt/stops/";
 
+// meta.json lists the squares that exist. Never ask for one that does not: on the iPhone a single 4xx refuses the whole widget.
 async function fetchTiles(ids) {
-  const parts = await Promise.all(ids.map(async (id) => {
+  const m = await fetch(META_URL);
+  if (!m.ok) throw new Error("meta: HTTP " + m.status);
+  const have = new Set((await m.json()).ids || []);
+  const parts = await Promise.all(ids.filter((id) => have.has(id)).map(async (id) => {
     const r = await fetch(TILE_URL + id + ".json");
-    if (r.status === 404) return []; // no file = no stops in that square
     if (!r.ok) throw new Error("tile " + id + ": HTTP " + r.status);
     return (await r.json()).stops || [];
   }));
@@ -142,12 +146,16 @@ async function loadData(ctx) {
   try {
     p = await location.current({ maxAge: 120, precise: true });
   } catch (e) {
+    const had = s.near.length || s.deps.length;
     s.near = []; s.deps = []; s.notes = []; s.here = null; s.anchor = null; s.stopAt = 0; // never show a stale stop as "near you"
+    s.locOff = true;
+    if (had) return; // a throw saves no state, so the clearing must be returned, not thrown
     throw e;
   }
+  s.locOff = false;
   const lat = p.latitude;
   const lon = p.longitude;
-  s.here = { lat, lon, acc: p.accuracy, at: ctx.now };
+  s.here = { lat, lon, acc: p.accuracy, at: p.timestamp || ctx.now };
   const a = s.anchor;
   if (!a || haversineM(a.lat, a.lon, lat, lon) > 250 || ctx.now - a.at > 86400000) {
     s.near = nearestStops(await fetchTiles(neighbours(tileId(lat, lon))), lat, lon, 5);
@@ -197,16 +205,19 @@ function board(ctx) {
   });
 }
 
-function where(s) {
+// Accuracy that the screen may trust: a fix older than 10 min counts as unknown, so no distance is drawn from it
+const trust = (s, now) => (s.here && now - s.here.at <= 600000 ? s.here.acc : Infinity);
+
+function where(s, now) {
   const st = s.near[s.pick];
-  if (!st) return { id: "", name: "", meta: "" };
-  const d = formatDistance(st.d, s.here ? s.here.acc : Infinity);
-  return { id: st.id, name: st.name, meta: d.dist ? [d.dist, d.walk].filter(Boolean).join(" · ") : "Localização aproximada" };
+  if (!st) return { id: "", name: "", meta: "", approx: false };
+  const d = formatDistance(st.d, trust(s, now));
+  return { id: st.id, name: st.name, approx: !d.dist, meta: d.dist ? [d.dist, d.walk].filter(Boolean).join(" · ") : "Localização aproximada" };
 }
 
 widget = {
   layout: 2,
-  initialState: { here: null, near: [], anchor: null, pick: 0, deps: [], notes: [], stopAt: 0 }, refreshMinutes: 10,
+  initialState: { here: null, near: [], anchor: null, pick: 0, deps: [], notes: [], stopAt: 0, locOff: false }, refreshMinutes: 10,
   load: (ctx) => loadData(ctx),
   actions: {
     async refresh(ctx) { await loadData(ctx); },
@@ -217,11 +228,11 @@ widget = {
   timeline(ctx) { const m0 = Math.floor(ctx.now / 300000) * 300000; return Array.from({ length: 12 }, (_, i) => ({ at: m0 + (i + 1) * 300000 + 1000, state: {} })); },
   render(ctx) {
     const f = ctx.family, H = ctx.height, now = ctx.now, zone = ctx.timeZone, s = ctx.state;
-    const all = board(ctx), top = all[0], wh = where(s), solo = s.near.length < 2;
+    const all = board(ctx), top = all[0], wh = where(s, now), solo = s.near.length < 2;
     const nextEnd = round("arrow-right", "Paragem seguinte", "nextStop", solo, EDGE), again = round("arrow-clockwise", "Atualizar", "refresh", false, EDGE);
     const name = (font) => second(short(wh.name), font, { privacy: true, ...LEFT });
     if (!top) {
-      const msg = !s.stopAt ? "A ler partidas" : !s.near.length ? "Sem paragens por perto" : "Sem autocarros previstos";
+      const msg = !s.stopAt ? (s.locOff ? "Sem localização" : "A ler partidas") : !s.near.length ? "Sem paragens por perto" : "Sem autocarros previstos";
       return VStack({ ...ROOT, spacing: 6 }, HStack({ spacing: 4, height: 32 }, Icon("clock", { font: 28, style: "duotone", color: GRAY, fill: LIT }), Spacer({ minLength: 0 }), nextEnd, again),
         Spacer({ minLength: 0 }), t(msg, f === "small" ? 15 : msg.length > 16 ? 20 : 28, "bold", { lineLimit: 3, ...LEFT }), wh.name && f !== "small" ? name(15) : null);
     }
@@ -230,7 +241,7 @@ widget = {
     if (f === "small") return VStack({ ...ROOT, padding: { horizontal: 4 } }, HStack({ height: 32, spacing: 8 }, plate(top.line), mark(top), Spacer({ minLength: 0 }), nextEnd),
       numeral(top, now, 28), Spacer({ minLength: 0 }), t(short(top.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), HStack({ padding: { top: 6 }, maxWidth: "infinity" }, name(13)));
     if (f === "medium") return HStack({ ...ROOT, padding: { horizontal: 4, bottom: 4 }, spacing: 8, align: "top" },
-      List({ id: "deps", spacing: 0 }, Header({ height: 32 }, name(15)), all.map((b, i) => row(b, (H - 68) / 2, i === 0))),
+      List({ id: "deps", spacing: 0 }, Header({ height: 32 }, second(short(wh.name) + (wh.approx ? " · aprox." : ""), 15, { privacy: true, minScale: 0.8, ...LEFT })), all.map((b, i) => row(b, (H - 68) / 2, i === 0))),
       VStack({ spacing: 8, width: 32, frameAlign: "topTrailing" }, nextEnd, again));
     // Large, extraLarge and iPad: the next bus on top, then the ones after it
     const xl = f === "extraLarge", wide = f === "extraWide", rest = all.slice(1), go = (...c) => Link(SITE + wh.id, ...c);
@@ -239,7 +250,7 @@ widget = {
       go(VStack({ align: "leading", spacing: 4, maxWidth: "infinity" }, t(short(top.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), name(13), second(wh.meta, 13, { privacy: true, lineLimit: 2, ...LEFT }))));
     // Only in the largest sizes: the other nearby stops, with distance
     const cell = (x) => VStack({ align: "leading", spacing: 6, padding: { horizontal: 8 }, height: 40, maxWidth: "infinity", background: WELL, cornerRadius: 10 },
-      t(short(x.name), 13, "semibold", { privacy: true }), second(formatDistance(x.d, s.here ? s.here.acc : Infinity).dist || "—", 13, { privacy: true }));
+      t(short(x.name), 13, "semibold", { privacy: true }), second(formatDistance(x.d, trust(s, now)).dist || "—", 13, { privacy: true }));
     const others = s.near.filter((_, i) => i !== s.pick).slice(0, 4);
     const plats = VStack({ spacing: 8, height: 88, label: "Outras paragens perto" }, others.length ? [HStack({ spacing: 8 }, others.slice(0, 2).map(cell)), HStack({ spacing: 8 }, others.slice(2).map(cell))] : second("Sem outras paragens por perto", 13, LEFT));
     const alert = (s.notes || [])[0];

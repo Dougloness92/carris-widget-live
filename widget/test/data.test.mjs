@@ -6,11 +6,19 @@ const w = loadWidget();
 const NOW = 1_800_000_000_000;
 const S = NOW / 1000;
 
-test("fetchTiles treats 404 as empty", async () => {
-  w.fetch = async (u) => u.endsWith("3868_-732.json")
-    ? { ok: true, status: 200, json: async () => ({ stops: [["021007", "Cacilhas", 38.68, -9.14, ["3001"]]] }) }
-    : { ok: false, status: 404 };
+const META = { ids: ["3868_-732"] };
+const ok = (body) => ({ ok: true, status: 200, json: async () => body });
+
+test("fetchTiles asks only for squares that meta lists, never a missing file", async () => {
+  const log = [];
+  w.fetch = async (u) => {
+    log.push(u);
+    if (u.endsWith("/data/meta.json")) return ok(META);
+    if (u.endsWith("3868_-732.json")) return ok({ stops: [["021007", "Cacilhas", 38.68, -9.14, ["3001"]]] });
+    throw new Error("requested a square that meta does not list: " + u);
+  };
   assert.equal((await w.fetchTiles(w.neighbours("3868_-732"))).length, 1);
+  assert.equal(log.filter((u) => u.includes("/data/tiles/")).length, 1);
 });
 
 test("fetchTiles throws on 500", async () => {
@@ -66,10 +74,10 @@ const here = { latitude: 38.6877, longitude: -9.1470, accuracy: 30 };
 function net(log) {
   return async (u) => {
     log.push(u);
+    if (u.endsWith("/data/meta.json")) return ok(META);
     if (u.includes("/data/tiles/")) {
-      return u.endsWith("3868_-732.json")
-        ? { ok: true, status: 200, json: async () => ({ stops: [["021007", "Cacilhas (Terminal)", 38.687606, -9.147014, ["3001"]]] }) }
-        : { ok: false, status: 404 };
+      if (!u.endsWith("3868_-732.json")) throw new Error("requested a square that meta does not list: " + u);
+      return ok({ stops: [["021007", "Cacilhas (Terminal)", 38.687606, -9.147014, ["3001"]]] });
     }
     if (u.includes("/arrivals/by_stop/021007")) {
       return { ok: true, status: 200, json: async () => [{ line_id: "3001", headsign: "Almada", scheduled_arrival_unix: S + 300, estimated_arrival_unix: null, observed_arrival_unix: null }] };
@@ -85,7 +93,7 @@ test("loadData finds the nearest stop and its buses", async () => {
   await w.loadData(ctx);
   assert.equal(ctx.state.near[0].id, "021007");
   assert.equal(ctx.state.deps.length, 1);
-  assert.equal(log.filter((u) => u.includes("/data/tiles/")).length, 9);
+  assert.equal(log.filter((u) => u.includes("/data/tiles/")).length, 1);
 });
 
 test("loadData does not search tiles again when moved under 250 m", async () => {
@@ -95,33 +103,68 @@ test("loadData does not search tiles again when moved under 250 m", async () => 
   w.location = { current: async () => ({ ...here, latitude: here.latitude + 0.001 }) };
   ctx.now += 60_000;
   await w.loadData(ctx);
-  assert.equal(log.filter((u) => u.includes("/data/tiles/")).length, 9);
+  assert.equal(log.filter((u) => u.includes("/data/tiles/")).length, 1);
   assert.equal(log.filter((u) => u.includes("/arrivals/")).length, 2);
 });
 
-test("loadData outside the network gives empty state, not an error, and asks no arrivals", async () => {
-  const log = []; w.fetch = async (u) => { log.push(u); return { ok: false, status: 404 }; };
+test("loadData outside the network asks for no square at all and gives the empty state", async () => {
+  const log = []; w.fetch = net(log);
   w.location = { current: async () => ({ latitude: 41.15, longitude: -8.61, accuracy: 30 }) };
   const ctx = fresh();
   await w.loadData(ctx);
   assert.deepEqual(J([ctx.state.near, ctx.state.deps, ctx.state.notes]), [[], [], []]);
+  assert.equal(log.filter((u) => u.includes("/data/tiles/")).length, 0);
   assert.equal(log.filter((u) => u.includes("/arrivals/")).length, 0);
+  assert.ok(ctx.state.stopAt > 0); // "Sem paragens por perto", not "A ler partidas"
 });
 
-test("loadData clears old data and rethrows when location is refused", async () => {
+test("loadData clears old data and returns (no throw, so the clearing is saved) when location is refused", async () => {
   w.fetch = net([]); w.location = { current: async () => here };
   const ctx = fresh();
   await w.loadData(ctx);
   w.location = { current: async () => { throw new Error("denied"); } };
-  await assert.rejects(w.loadData(ctx), /denied/);
+  await w.loadData(ctx);
   assert.deepEqual(J([ctx.state.near, ctx.state.deps]), [[], []]);
-  assert.equal(ctx.state.stopAt, 0); // back to "A ler partidas", the host adds the reason
+  assert.equal(ctx.state.stopAt, 0);
+  assert.equal(ctx.state.locOff, true); // the screen says "Sem localização" instead of "A ler partidas"
+});
+
+test("loadData rethrows a refused location when there is nothing to clear", async () => {
+  w.location = { current: async () => { throw new Error("denied"); } };
+  await assert.rejects(w.loadData(fresh()), /denied/);
+});
+
+test("loadData keeps the age of the location fix", async () => {
+  w.fetch = net([]); w.location = { current: async () => ({ ...here, timestamp: NOW - 3_600_000 }) };
+  const ctx = fresh();
+  await w.loadData(ctx);
+  assert.equal(ctx.state.here.at, NOW - 3_600_000);
 });
 
 test("loadData throws when arrivals payload is not a list", async () => {
-  w.fetch = async (u) => u.includes("/data/tiles/")
-    ? (u.endsWith("3868_-732.json") ? { ok: true, status: 200, json: async () => ({ stops: [["021007", "C", 38.687606, -9.147014, ["3001"]]] }) } : { ok: false, status: 404 })
-    : { ok: true, status: 200, json: async () => ({ error: "x" }) };
+  w.fetch = async (u) => u.endsWith("/data/meta.json") ? ok(META)
+    : u.includes("/data/tiles/") ? ok({ stops: [["021007", "C", 38.687606, -9.147014, ["3001"]]] })
+    : ok({ error: "x" });
   w.location = { current: async () => here };
   await assert.rejects(w.loadData(fresh()), /arrivals/);
+});
+
+// ---- approximate or old location is said on screen ----
+const texts = (n, out = []) => { if (typeof n === "string") out.push(n); else if (Array.isArray(n)) n.forEach((x) => texts(x, out)); else if (n && typeof n === "object") Object.values(n).forEach((x) => texts(x, out)); return out; };
+const rctx = (family, h, hereState) => ({ family, height: h, width: 342, now: NOW, timeZone: "Europe/Lisbon", state: { here: hereState, near: [{ id: "021007", name: "Cacilhas (Terminal) P10", lat: 38.68, lon: -9.14, lines: ["3001"], d: 120 }], anchor: null, pick: 0, stopAt: NOW, notes: [], deps: [{ line: "3001", dest: "Almada", t: NOW + 600000, rt: false, freq: null }] } });
+
+test("medium says the location is approximate when accuracy is about 1 km", () => {
+  const all = texts(w.widget.render(rctx("medium", 162, { lat: 38.68, lon: -9.14, acc: 1000, at: NOW }))).join("|");
+  assert.match(all, /aprox\./);
+});
+
+test("medium says the location is approximate when the fix is old, and not when it is fresh", () => {
+  assert.match(texts(w.widget.render(rctx("medium", 162, { lat: 38.68, lon: -9.14, acc: 30, at: NOW - 3_600_000 }))).join("|"), /aprox\./);
+  assert.doesNotMatch(texts(w.widget.render(rctx("medium", 162, { lat: 38.68, lon: -9.14, acc: 30, at: NOW }))).join("|"), /aprox\./);
+});
+
+test("large hides distance for an old fix and says Localização aproximada", () => {
+  const all = texts(w.widget.render(rctx("large", 358, { lat: 38.68, lon: -9.14, acc: 30, at: NOW - 3_600_000 }))).join("|");
+  assert.match(all, /Localização aproximada/);
+  assert.doesNotMatch(all, /a pé/);
 });

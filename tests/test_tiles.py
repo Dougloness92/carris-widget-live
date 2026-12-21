@@ -34,3 +34,4 @@ def test_write_index_is_deterministic_and_prunes(tmp_path):
     assert not (tmp_path / "tiles/9999_-1.json").exists()
     meta = json.loads((tmp_path / "meta.json").read_text())
     assert meta["grid"] == {"lat": 0.01, "lon": 0.0125} and meta["tiles"] == 2 and meta["stops"] == 3
+    assert meta["ids"] == sorted(t)  # the widget asks only for squares that exist: a 404 refuses the whole widget on the iPhone

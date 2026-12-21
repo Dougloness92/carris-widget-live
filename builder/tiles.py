@@ -51,5 +51,6 @@ def write_index(tiles: dict, out: pathlib.Path, version: str, generated_at: str,
         "grid": {"lat": TILE_LAT, "lon": TILE_LON},
         "stops": total_stops,
         "tiles": len(tiles),
+        "ids": sorted(tiles),
     }
     (out / "meta.json").write_text(_dump(meta, sort_keys=True), encoding="utf-8")

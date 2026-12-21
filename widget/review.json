@@ -1,97 +1,97 @@
 {
  "small": {
-  "code": "HAA",
-  "sees": "Dark square with a grey plate 3005 and a clock icon at the top left, an arrow at the top right, a large green pill reading 00:00, then Seixal in white and Cacilhas P10 in grey underneath.",
-  "worst": "The green pill reads 00:00 in the still, though the 3005 bus is 2 min away; live text is counted by iOS, not drawn here.",
+  "code": "CAS",
+  "sees": "Dark square: plate 3535 with a red warning icon and an arrow on top, a large red 00:00, then Costa da Caparica in white and Cacilhas P10 in grey underneath.",
+  "worst": "The red 00:00 reads zero in the still, though the bus is 5 min away; live text is counted by iOS.",
   "fault": "none"
  },
  "small-later": {
-  "code": "LZN",
-  "sees": "Dark square with a grey plate 3005 and a clock icon at the top left, an arrow at the top right, a large green pill reading 00:00, then Seixal in white and Cacilhas P10 in grey underneath.",
-  "worst": "The green pill reads 00:00 in the still, though the 3005 bus is 2 min away; live text is counted by iOS, not drawn here.",
+  "code": "LER",
+  "sees": "Dark square: plate 3535 with a red warning icon and an arrow on top, a large red 00:00, then Costa da Caparica in white and Cacilhas P10 in grey underneath.",
+  "worst": "The red 00:00 reads zero in the still, though the bus is 5 min away; live text is counted by iOS.",
   "fault": "none"
  },
  "medium": {
-  "code": "WPS",
-  "sees": "Header Cacilhas P10 in grey with two page arrows and a right arrow; below, two rows: 3005 Seixal with a green 00:00 pill, a clock and a refresh icon, and 3535 Costa da Caparica on 2 lines with a red framed às 11:24 and a warning icon.",
-  "worst": "The header holds three arrows of similar size next to each other (page back, page forward, next stop), so they are easy to mix up.",
+  "code": "URY",
+  "sees": "Header Cacilhas P10 in grey with two page arrows and a right arrow; row 3535 Costa da Caparica with red 00:00, a warning icon and a refresh icon; row 3001 Almada with a yellow framed às 11:27 and a clock.",
+  "worst": "The header holds three arrows of similar size side by side (page back, page forward, next stop), easy to mix up.",
   "fault": "none"
  },
  "medium-later": {
-  "code": "NNA",
-  "sees": "Header Cacilhas P10 in grey with two page arrows and a right arrow; below, two rows: 3005 Seixal with a green 00:00 pill, a clock and a refresh icon, and 3535 Costa da Caparica on 2 lines with a red framed às 11:24 and a warning icon.",
-  "worst": "The header holds three arrows of similar size next to each other (page back, page forward, next stop), so they are easy to mix up.",
+  "code": "WKP",
+  "sees": "Header Cacilhas P10 in grey with two page arrows and a right arrow; row 3535 Costa da Caparica with red 00:00, a warning icon and a refresh icon; row 3001 Almada with a yellow framed às 11:27 and a clock.",
+  "worst": "The header holds three arrows of similar size side by side (page back, page forward, next stop), easy to mix up.",
   "fault": "none"
  },
  "large": {
-  "code": "NNK",
-  "sees": "Top left plate 3005 with clock and arrow over a big green 00:00 pill; to the right Seixal, Cacilhas P10 and 30 m · 1 min a pé; under it Seguintes with page arrows and refresh, then 4 rows (3535 red framed às 11:24 with warning, 3001 às 11:27, 3101 às 11:34, 3001 às 11:42).",
-  "worst": "The big 00:00 reads zero in the still, though the bus is 2 min away; live text is counted by iOS.",
+  "code": "DTR",
+  "sees": "Plate 3535 with warning and arrow over a big red 00:00; to the right Costa da Caparica, Cacilhas P10 and 30 m · 1 min a pé; Seguintes with page arrows and refresh, then 4 rows from 3001 às 11:27 (yellow frame) to 3005 às 11:46.",
+  "worst": "The red 00:00 reads zero in the still, though the bus is 5 min away; live text is counted by iOS.",
   "fault": "none"
  },
  "large-later": {
-  "code": "MRY",
-  "sees": "Top left plate 3005 with clock and arrow over a big green 00:00 pill; to the right Seixal, Cacilhas P10 and 30 m · 1 min a pé; under it Seguintes with page arrows and refresh, then 4 rows (3535 red framed às 11:24 with warning, 3001 às 11:27, 3101 às 11:34, 3001 às 11:42).",
-  "worst": "The big 00:00 reads zero in the still, though the bus is 2 min away; live text is counted by iOS.",
+  "code": "TSE",
+  "sees": "Plate 3535 with warning and arrow over a big red 00:00; to the right Costa da Caparica, Cacilhas P10 and 30 m · 1 min a pé; Seguintes with page arrows and refresh, then 4 rows from 3001 às 11:27 (yellow frame) to 3005 às 11:46.",
+  "worst": "The red 00:00 reads zero in the still, though the bus is 5 min away; live text is counted by iOS.",
   "fault": "none"
  },
  "extraLarge": {
-  "code": "BGT",
-  "sees": "Same top as large, then a 2 by 2 block of other stops (Cacilhas P1 110 m, P6 110 m, P3 390 m, P4 780 m), Seguintes with 5 rows from 3535 to 3005 às 11:46, and a red warning line Desvio na linha 3535 por obras na Av. 25 de Abril on 2 lines.",
-  "worst": "The 00:00 countdown reads zero in the still, though the bus is 2 min away; live text is counted by iOS.",
+  "code": "TMB",
+  "sees": "Same top as large, a 2 by 2 block of other stops (P1 110 m, P6 110 m, P3 390 m, P4 780 m), Seguintes with 5 rows ending in 3535 às 11:51 with red frame and warning, and a red line Desvio na linha 3535 por obras na Av. 25 de Abril on 2 lines.",
+  "worst": "The red 00:00 reads zero in the still, though the bus is 5 min away; live text is counted by iOS.",
   "fault": "none"
  },
  "extraLarge-later": {
-  "code": "HAJ",
-  "sees": "Same top as large, then a 2 by 2 block of other stops (Cacilhas P1 110 m, P6 110 m, P3 390 m, P4 780 m), Seguintes with 5 rows from 3535 to 3005 às 11:46, and a red warning line Desvio na linha 3535 por obras na Av. 25 de Abril on 2 lines.",
-  "worst": "The 00:00 countdown reads zero in the still, though the bus is 2 min away; live text is counted by iOS.",
+  "code": "EBT",
+  "sees": "Same top as large, a 2 by 2 block of other stops (P1 110 m, P6 110 m, P3 390 m, P4 780 m), Seguintes with 5 rows ending in 3535 às 11:51 with red frame and warning, and a red line Desvio na linha 3535 por obras na Av. 25 de Abril on 2 lines.",
+  "worst": "The red 00:00 reads zero in the still, though the bus is 5 min away; live text is counted by iOS.",
   "fault": "none"
  },
  "extraWide": {
-  "code": "ATL",
-  "sees": "Left column: plate 3005, green 00:00 pill, Seixal and Cacilhas P10, the 2 by 2 block of other stops and the red Desvio na linha 3535 alert; right column: Seguintes with refresh and 7 rows from 3535 às 11:24 to 3001 às 11:57, two of them with red frames and warning icons.",
+  "code": "GSN",
+  "sees": "Left: plate 3535 with warning, red 00:00, Costa da Caparica, Cacilhas P10, the 2 by 2 block of other stops and the red Desvio alert; right: Seguintes with refresh and 6 rows from 3001 às 11:27 to 3001 às 11:57.",
   "worst": "A band of empty space sits between the other-stops block and the alert line on the left.",
   "fault": "none"
  },
  "extraWide-later": {
-  "code": "JEV",
-  "sees": "Left column: plate 3005, green 00:00 pill, Seixal and Cacilhas P10, the 2 by 2 block of other stops and the red Desvio na linha 3535 alert; right column: Seguintes with refresh and 7 rows from 3535 às 11:24 to 3001 às 11:57, two of them with red frames and warning icons.",
+  "code": "JYW",
+  "sees": "Left: plate 3535 with warning, red 00:00, Costa da Caparica, Cacilhas P10, the 2 by 2 block of other stops and the red Desvio alert; right: Seguintes with refresh and 6 rows from 3001 às 11:27 to 3001 às 11:57.",
   "worst": "A band of empty space sits between the other-stops block and the alert line on the left.",
   "fault": "none"
  },
  "circular": {
-  "code": "TPC",
-  "sees": "Round lock-screen tile with 3005 on the first line and 11:16 below it, in white on a dark blue ground.",
-  "worst": "The tile has no word for what the time is, only the line number and a clock time.",
+  "code": "UKY",
+  "sees": "Round lock-screen tile with 3535 above 11:24 in white on dark blue.",
+  "worst": "The tile gives only a line number and a clock time, with no word for what the time is.",
   "fault": "none"
  },
  "circular-later": {
-  "code": "RKA",
-  "sees": "Round lock-screen tile with 3005 on the first line and 11:16 below it, in white on a dark blue ground.",
-  "worst": "The tile has no word for what the time is, only the line number and a clock time.",
+  "code": "WQG",
+  "sees": "Round lock-screen tile with 3535 above 11:24 in white on dark blue.",
+  "worst": "The tile gives only a line number and a clock time, with no word for what the time is.",
   "fault": "none"
  },
  "rectangular": {
-  "code": "KPH",
-  "sees": "Two lines of white text on blue: 3005 às 11:16 and Seixal.",
+  "code": "LBF",
+  "sees": "Two lines of white text on blue: 3535 às 11:24 and Costa da Caparica.",
   "worst": "The second line is the destination only; it does not name the stop it leaves from.",
   "fault": "none"
  },
  "rectangular-later": {
-  "code": "WMQ",
-  "sees": "Two lines of white text on blue: 3005 às 11:16 and Seixal.",
+  "code": "VLE",
+  "sees": "Two lines of white text on blue: 3535 às 11:24 and Costa da Caparica.",
   "worst": "The second line is the destination only; it does not name the stop it leaves from.",
   "fault": "none"
  },
  "inline": {
-  "code": "QEX",
-  "sees": "One line of white text on blue: 3005 às 11:16.",
+  "code": "ZTN",
+  "sees": "One line of white text on blue: 3535 às 11:24.",
   "worst": "The line has no destination, only the line number and the time.",
   "fault": "none"
  },
  "inline-later": {
-  "code": "RSF",
-  "sees": "One line of white text on blue: 3005 às 11:16.",
+  "code": "RES",
+  "sees": "One line of white text on blue: 3535 às 11:24.",
   "worst": "The line has no destination, only the line number and the time.",
   "fault": "none"
  }
