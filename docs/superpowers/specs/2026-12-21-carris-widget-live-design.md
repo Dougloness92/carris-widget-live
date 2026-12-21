@@ -85,3 +85,20 @@ Planeador de viagens, pesquisa, favoritos editáveis e definições pedem texto 
 - Hosts do widget: `raw.githubusercontent.com`, `api.carrismetropolitana.pt`, `www.carrismetropolitana.pt`.
 - Português de Portugal, fuso Europe/Lisbon.
 - Nunca mostrar dados inventados como reais.
+
+## Revisão de 2026-12-21: atualização e filtro
+
+- `refreshMinutes: 5` (o mínimo). É um pedido: o iOS decide, na prática 15 a 60 min. O widget vive bem entre leituras: guarda até 6 partidas por linha e destino e tem imagens prontas para 2 h.
+- Nova procura de paragens ao fim de 60 m (ou da precisão, até 250 m) em vez de 250 m; a lista é reordenada a cada leitura. Uma paragem escolhida à mão (`pin`) mantém-se até essa distância.
+- Sem autocarros na próxima hora na paragem mais próxima, mostra a mais próxima que os tenha.
+- Alertas em falha não bloqueiam as partidas. Estimativas iguais da mesma linha e destino contam como um só autocarro.
+- Com 5 ou mais linhas, uma fila por linha e destino. Botão de funil: percorre as linhas e volta a todas (`only`).
+- Dados com mais de 15 min mostram a idade e deixam de ter o sinal de tempo real.
+- Limite de distância: só paragens a 800 m ou menos (mais o erro da posição, se passar de 150 m). Substitui o alargamento a 5 × 5 sem limite, que na Penha de França mostrava o Marquês de Pombal, a 1,8 km. A Carris (Lisboa) é outro operador e não está no índice.
+
+## Carris (Lisboa)
+
+- `data/lisboa/meta.json`: `ids`, `services`, `days` = `[[zero hora do dia em unix, [serviços]]]`. `stops/<id>.json`: `r` = `[[linha, destino]]`, `s` = `{serviço: [[índice em r, primeiro minuto, passos...]]}`. Os minutos passam de 1440 nas viagens depois da meia-noite.
+- Ids com prefixo `L`. O destino é o nome da última paragem da viagem; a última paragem não conta como partida.
+- Os dados têm de existir em `main` antes de o widget ser atualizado: um 404 faz o iPhone recusar o widget inteiro.
+- Se um dos índices falhar, o outro aparece e a procura repete-se na leitura seguinte.

@@ -1,0 +1,39 @@
+name: update-lisboa
+
+# The Carris timetable covers about 2 weeks ahead: twice a week leaves room for failed runs.
+on:
+  schedule:
+    - cron: "23 5 * * 1,4"
+  workflow_dispatch:
+  push:
+    paths: [builder/lisboa.py]
+
+permissions:
+  contents: write
+
+concurrency: update-lisboa-${{ github.ref_name }}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pytest
+      - run: python -m pytest -q
+      - run: python -m builder.lisboa --out data/lisboa
+      - name: Commit changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/lisboa
+          if ! git diff --cached --quiet; then
+            git commit -q -m "data: update Carris Lisboa timetable $(date -u +%F)"
+            for i in 1 2 3; do
+              git push && exit 0
+              git pull --rebase origin "$GITHUB_REF_NAME"
+            done
+            exit 1
+          fi

@@ -13,6 +13,7 @@ test("fetchTiles asks only for squares that meta lists, never a missing file", a
   const log = [];
   w.fetch = async (u) => {
     log.push(u);
+    if (u.includes("/lisboa/")) return ok({ ids: [] });
     if (u.endsWith("/data/meta.json")) return ok(META);
     if (u.endsWith("3868_-732.json")) return ok({ stops: [["021007", "Cacilhas", 38.68, -9.14, ["3001"]]] });
     throw new Error("requested a square that meta does not list: " + u);
@@ -45,10 +46,10 @@ test("buildRows uses estimate when present and computes frequency", () => {
   assert.equal(rows[0].freq, 13);
 });
 
-test("buildRows shows no frequency with fewer than 3 arrivals and keeps at most 8 rows", () => {
+test("buildRows shows no frequency with fewer than 3 arrivals and keeps 6 per line and destination", () => {
   const a = (k) => ({ line_id: "3535", headsign: "X", scheduled_arrival_unix: S + 60 * k, estimated_arrival_unix: null, observed_arrival_unix: null });
   assert.equal(w.buildRows([a(5), a(15)], NOW, new Set())[0].freq, null);
-  assert.equal(w.buildRows(Array.from({ length: 12 }, (_, i) => a(i + 1)), NOW, new Set()).length, 8);
+  assert.equal(w.buildRows(Array.from({ length: 12 }, (_, i) => a(i + 1)), NOW, new Set()).length, 6);
 });
 
 test("alertsFor matches stop or its lines, both casings", () => {
@@ -74,6 +75,7 @@ const here = { latitude: 38.6877, longitude: -9.1470, accuracy: 30 };
 function net(log) {
   return async (u) => {
     log.push(u);
+    if (u.includes("/lisboa/")) return ok({ ids: [] });
     if (u.endsWith("/data/meta.json")) return ok(META);
     if (u.includes("/data/tiles/")) {
       if (!u.endsWith("3868_-732.json")) throw new Error("requested a square that meta does not list: " + u);
@@ -96,11 +98,11 @@ test("loadData finds the nearest stop and its buses", async () => {
   assert.equal(log.filter((u) => u.includes("/data/tiles/")).length, 1);
 });
 
-test("loadData does not search tiles again when moved under 250 m", async () => {
+test("loadData does not search tiles again when moved under 60 m", async () => {
   const log = []; w.fetch = net(log); w.location = { current: async () => here };
   const ctx = fresh();
   await w.loadData(ctx);
-  w.location = { current: async () => ({ ...here, latitude: here.latitude + 0.001 }) };
+  w.location = { current: async () => ({ ...here, latitude: here.latitude + 0.0004 }) };
   ctx.now += 60_000;
   await w.loadData(ctx);
   assert.equal(log.filter((u) => u.includes("/data/tiles/")).length, 1);
@@ -173,7 +175,8 @@ test("large hides distance for an old fix and says Localização aproximada", ()
 const tileUrls = (log) => log.filter((u) => u.includes("/data/tiles/")).map((u) => u.split("/").pop().replace(".json", ""));
 const world = (ids, stopsByTile, log) => async (u) => {
   log.push(u);
-  if (u.endsWith("/data/meta.json")) return ok({ ids });
+  if (u.includes("/lisboa/")) return ok({ ids: [] });
+    if (u.endsWith("/data/meta.json")) return ok({ ids });
   if (u.includes("/data/tiles/")) return ok({ stops: stopsByTile[u.split("/").pop().replace(".json", "")] || [] });
   if (u.includes("/arrivals/")) return ok([]);
   if (u.endsWith("/alerts")) return ok([]);
@@ -190,11 +193,19 @@ test("a person 20 m from the east edge of a square gets the stop of the neighbou
   assert.equal(ctx.state.near[0].id, "E1");
 });
 
-test("when nothing is within 1 km the search widens to 5x5 and finds the farther stop", async () => {
-  const log = [];
-  w.fetch = world(["3868_-730"], { "3868_-730": [["FAR", "Far away", 38.6877, -9.1220, ["3001"]]] }, log);
-  w.location = { current: async () => ({ latitude: 38.6877, longitude: -9.1470, accuracy: 20 }) };
-  const ctx = fresh(); await w.loadData(ctx);
-  assert.equal(ctx.state.near[0].id, "FAR");
-  assert.deepEqual(J(tileUrls(log)), ["3868_-730"]);
+// ---- the API prefixes line and route ids of some areas with an agency tag: "[BNA17]2029" ----
+test("buildRows shows the line without the agency tag", () => {
+  const S = Math.floor(NOW / 1000);
+  const rows = w.buildRows([{ line_id: "[BNA17]2029", headsign: "Moscavide", scheduled_arrival_unix: S + 600, estimated_arrival_unix: null, observed_arrival_unix: null }], NOW, new Set());
+  assert.equal(rows[0].line, "2029");
+});
+
+test("alertsFor matches a tagged route id and a tagged line id to the bare line of the stop", () => {
+  const al = [
+    { informed_entity: [{ route_id: "[BNA17]2029_0" }], header_text: { translation: [{ language: "pt", text: "A" }] } },
+    { informed_entity: [{ line_id: "[BNA17]2029" }], header_text: { translation: [{ language: "pt", text: "B" }] } },
+  ];
+  const r = w.alertsFor(al, "070587", ["2029"], NOW);
+  assert.deepEqual(J(r.map((x) => x.title)), ["A", "B"]);
+  assert.deepEqual(J(r[0].lines), ["2029"]);
 });
