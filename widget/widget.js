@@ -10,10 +10,10 @@ function tileId(lat, lon) {
   return y + "_" + x;
 }
 
-function neighbours(id) {
+function neighbours(id, r = 1) {
   const [y, x] = id.split("_").map(Number);
   const out = [];
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) out.push((y + dy) + "_" + (x + dx));
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) out.push((y + dy) + "_" + (x + dx));
   return out;
 }
 
@@ -159,6 +159,8 @@ async function loadData(ctx) {
   const a = s.anchor;
   if (!a || haversineM(a.lat, a.lon, lat, lon) > 250 || ctx.now - a.at > 86400000) {
     s.near = nearestStops(await fetchTiles(neighbours(tileId(lat, lon))), lat, lon, 5);
+    // nothing within the 3x3 guarantee (about 1 km): widen to 5x5 so a sparse area still gets its nearest stop
+    if (!s.near.length || s.near[0].d > 1000) s.near = nearestStops(await fetchTiles(neighbours(tileId(lat, lon), 2)), lat, lon, 5);
     s.anchor = { lat, lon, at: ctx.now };
     s.pick = 0;
   } else {

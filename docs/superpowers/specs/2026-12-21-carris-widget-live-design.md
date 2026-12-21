@@ -21,7 +21,7 @@ A rede tem cerca de 12 000 paragens. A lista completa não cabe no widget (limit
 
 - Quadrado = 0,01° de latitude × 0,0125° de longitude (≈ 1,11 km × 1,09 km a 38,7° N).
 - `y = floor(lat / 0.01)`, `x = floor(lon / 0.0125)`, id = `"<y>_<x>"` (ex.: `3868_-732`).
-- O widget lê o quadrado onde está e os 8 vizinhos (3 × 3). Um quadrado sem ficheiro (HTTP 404) quer dizer "sem paragens", não erro.
+- O widget lê o quadrado onde está e os 8 vizinhos (3 × 3). Se nenhuma paragem ficar a menos de 1 km, alarga para 5 × 5. O widget **nunca pede um quadrado que não existe**: na iPhone um único HTTP 4xx faz o host recusar o widget inteiro. Por isso `meta.json` lista os ids dos quadrados que existem e o widget só pede esses; fora da rede não pede nenhum.
 
 ## Formato
 
@@ -33,14 +33,14 @@ A rede tem cerca de 12 000 paragens. A lista completa não cabe no widget (limit
 
 Cada paragem: `[id, nome, lat, lon, linhas]`. Coordenadas com 6 casas decimais. Paragens ordenadas por id, linhas ordenadas, JSON sem espaços. Saída determinística: os mesmos dados dão os mesmos bytes (para o commit semanal só acontecer quando há mudança real).
 
-`data/meta.json`: `{"v", "generated_at", "source", "grid": {"lat": 0.01, "lon": 0.0125}, "stops", "tiles"}`.
+`data/meta.json`: `{"v", "generated_at", "source", "grid": {"lat": 0.01, "lon": 0.0125}, "stops", "tiles", "ids"}` (`ids`: ids dos quadrados que existem, ordenados). O construtor recusa escrever com menos de 8 000 paragens, ou com menos de 90 % das da execução anterior.
 
 Campos da API usados: `id`, `long_name`, `lat`, `lon`, `line_ids`, `operational_status`. `lat`/`lon` podem vir como texto: converter para número. Paragens com `operational_status` igual a `"inactive"` (sem distinguir maiúsculas) ficam de fora.
 
 ## Comportamento do widget
 
 1. Lê a posição com `location.current({maxAge: 120, precise: true})`. Nunca por IP.
-2. Se se moveu mais de 250 m desde a última procura, ou se a última procura tem mais de 24 h, descarrega os 9 quadrados de `https://raw.githubusercontent.com/Dougloness92/carris-widget-live/main/data/tiles/<id>.json` e guarda no estado as 5 paragens mais próximas (só isso, não os quadrados).
+2. Se se moveu mais de 250 m desde a última procura, ou se a última procura tem mais de 24 h, lê `https://raw.githubusercontent.com/Dougloness92/carris-widget-live/main/data/meta.json`, descarrega os quadrados vizinhos que existem (`.../data/tiles/<id>.json`) e guarda no estado as 5 paragens mais próximas (só isso, não os quadrados).
 3. Para a paragem escolhida, pede `GET /v2/arrivals/by_stop/<id>` e `GET /v2/alerts`.
 4. Cada chegada: tempo = `estimated_arrival_unix` (tempo real) ou, se nulo, `scheduled_arrival_unix` (programado). Ficam de fora chegadas com `observed_arrival_unix` preenchido ou mais de 30 s no passado.
 5. Frequência por linha: mediana dos intervalos entre as chegadas programadas restantes dessa linha, mostrada só com 3 ou mais chegadas.
@@ -60,13 +60,15 @@ Campos da API usados: `id`, `long_name`, `lat`, `lon`, `line_ids`, `operational_
 
 - Distância à paragem só com `accuracy ≤ 150 m`.
 - Tempo a pé (80 m/min, arredondado para cima) só com `accuracy ≤ 100 m`.
-- Com precisão pior, a linha de meta diz "Localização aproximada".
+- Com precisão pior, ou com uma posição com mais de 10 min, a linha de meta diz "Localização aproximada" (no widget médio, "· aprox." junto ao nome da paragem; no pequeno não há espaço).
+- A hora de chegada mostra-se como "às hh:mm"; o primeiro autocarro leva contagem decrescente viva.
 
 ## Estados
 
-- Sem paragens nos 9 quadrados: "Sem paragens por perto".
+- Sem paragens nos quadrados vizinhos: "Sem paragens por perto".
 - Paragem sem chegadas restantes hoje: "Sem autocarros previstos".
-- Localização recusada: deixar `load()` falhar (o host mostra o motivo); se houver dados antigos no estado, apagá-los.
+- Localização recusada: se houver dados antigos no estado, apagá-los e **voltar sem falhar** (uma falha não grava estado, e os dados velhos ficariam no ecrã); o ecrã diz "Sem localização". Sem dados antigos, deixar `load()` falhar (o host mostra o motivo).
+- Estado do widget: `{here, near, anchor, pick, deps, notes, stopAt, locOff}` (`deps` = partidas, `notes` = alertas).
 - Erro de rede: deixar `load()` falhar; o último estado fica.
 
 ## Privacidade

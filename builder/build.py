@@ -10,6 +10,7 @@ from builder.tiles import SOURCE, build_tiles, normalize, write_index
 
 STOPS_URL = SOURCE
 MIN_STOPS = 8000
+MIN_RATIO = 0.9  # refuse a list that shrank by more than 10% against the last good run
 
 
 def fetch_stops(url: str = STOPS_URL, timeout: int = 60):
@@ -42,11 +43,16 @@ def main(argv: list[str] | None = None) -> int:
     meta_path = out / "meta.json"
     if meta_path.exists():
         try:
-            if json.loads(meta_path.read_text(encoding="utf-8")).get("v") == version:
-                print(f"unchanged v={version} stops={len(stops)}")
-                return 0
+            prev = json.loads(meta_path.read_text(encoding="utf-8"))
         except ValueError:
-            pass  # unreadable meta: rebuild
+            prev = {}  # unreadable meta: rebuild
+        if prev.get("v") == version:
+            print(f"unchanged v={version} stops={len(stops)}")
+            return 0
+        before = prev.get("stops")
+        if isinstance(before, int) and len(stops) < before * MIN_RATIO:
+            print(f"refusing to write: {len(stops)} stops against {before} in the last run (minimum {MIN_RATIO:.0%})", file=sys.stderr)
+            return 1
 
     generated_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     tiles = build_tiles(stops, version)

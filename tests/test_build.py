@@ -44,3 +44,15 @@ def test_build_rewrites_when_data_changes(tmp_path, monkeypatch):
     monkeypatch.setattr(build, "fetch_stops", lambda *a, **k: changed)
     assert build.main(["--out", str(tmp_path)]) == 0
     assert "renomeado" in (tmp_path / "tiles/3868_-732.json").read_text()
+
+
+def test_build_refuses_a_big_drop_against_the_previous_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(build, "MIN_STOPS", 1)
+    monkeypatch.setattr(build, "fetch_stops", lambda *a, **k: SAMPLE)
+    assert build.main(["--out", str(tmp_path)]) == 0
+    meta = json.loads((tmp_path / "meta.json").read_text())
+    meta["stops"], meta["v"] = 100, "previous"  # the last good run had 100 stops; 3 is a partial list
+    (tmp_path / "meta.json").write_text(json.dumps(meta))
+    before = (tmp_path / "tiles/3868_-732.json").read_bytes()
+    assert build.main(["--out", str(tmp_path)]) == 1
+    assert (tmp_path / "tiles/3868_-732.json").read_bytes() == before
