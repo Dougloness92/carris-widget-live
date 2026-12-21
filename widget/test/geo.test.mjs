@@ -55,3 +55,9 @@ test("tone thresholds", () => {
   assert.equal(w.tone(11, false), "far");
   assert.equal(w.tone(1, true), "alert");
 });
+
+test("neighbours with radius 2 gives the 5x5 block", () => {
+  const n = w.neighbours("3868_-732", 2);
+  assert.equal(n.length, 25);
+  assert.ok(n.includes("3870_-730") && n.includes("3866_-734"));
+});

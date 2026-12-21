@@ -168,3 +168,33 @@ test("large hides distance for an old fix and says Localização aproximada", ()
   assert.match(all, /Localização aproximada/);
   assert.doesNotMatch(all, /a pé/);
 });
+
+// ---- which squares are really asked for ----
+const tileUrls = (log) => log.filter((u) => u.includes("/data/tiles/")).map((u) => u.split("/").pop().replace(".json", ""));
+const world = (ids, stopsByTile, log) => async (u) => {
+  log.push(u);
+  if (u.endsWith("/data/meta.json")) return ok({ ids });
+  if (u.includes("/data/tiles/")) return ok({ stops: stopsByTile[u.split("/").pop().replace(".json", "")] || [] });
+  if (u.includes("/arrivals/")) return ok([]);
+  if (u.endsWith("/alerts")) return ok([]);
+  return { ok: false, status: 500 };
+};
+
+test("a person 20 m from the east edge of a square gets the stop of the neighbour square", async () => {
+  // tile 3868_-732 spans lon -9.15 .. -9.1375; the person stands at -9.1377, the stop is just across the edge
+  const log = [];
+  w.fetch = world(["3868_-732", "3868_-731"], { "3868_-731": [["E1", "Across the edge", 38.6877, -9.1373, ["3001"]]], "3868_-732": [["W1", "Far inside", 38.6877, -9.1499, ["3002"]]] }, log);
+  w.location = { current: async () => ({ latitude: 38.6877, longitude: -9.1377, accuracy: 20 }) };
+  const ctx = fresh(); await w.loadData(ctx);
+  assert.deepEqual(J(tileUrls(log).sort()), ["3868_-731", "3868_-732"]);
+  assert.equal(ctx.state.near[0].id, "E1");
+});
+
+test("when nothing is within 1 km the search widens to 5x5 and finds the farther stop", async () => {
+  const log = [];
+  w.fetch = world(["3868_-730"], { "3868_-730": [["FAR", "Far away", 38.6877, -9.1220, ["3001"]]] }, log);
+  w.location = { current: async () => ({ latitude: 38.6877, longitude: -9.1470, accuracy: 20 }) };
+  const ctx = fresh(); await w.loadData(ctx);
+  assert.equal(ctx.state.near[0].id, "FAR");
+  assert.deepEqual(J(tileUrls(log)), ["3868_-730"]);
+});

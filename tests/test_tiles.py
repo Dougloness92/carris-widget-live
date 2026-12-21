@@ -35,3 +35,10 @@ def test_write_index_is_deterministic_and_prunes(tmp_path):
     meta = json.loads((tmp_path / "meta.json").read_text())
     assert meta["grid"] == {"lat": 0.01, "lon": 0.0125} and meta["tiles"] == 2 and meta["stops"] == 3
     assert meta["ids"] == sorted(t)  # the widget asks only for squares that exist: a 404 refuses the whole widget on the iPhone
+
+
+def test_normalize_skips_malformed_items():
+    raw = ["junk", None, {"long_name": "no id", "lat": 38.5, "lon": -9.1},
+           {"id": "1", "lat": "nan", "lon": -9.1}, {"id": "2", "lat": 38.5, "lon": float("inf")},
+           {"id": "3", "long_name": "ok", "lat": 38.5, "lon": -9.1}]
+    assert [x[0] for x in normalize(raw)] == ["3"]

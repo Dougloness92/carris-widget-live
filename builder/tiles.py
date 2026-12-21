@@ -1,4 +1,5 @@
 import json
+import math
 import pathlib
 
 from builder.grid import TILE_LAT, TILE_LON, tile_id
@@ -14,12 +15,16 @@ def normalize(raw: list[dict]) -> list[list]:
     """API stops -> [id, nome, lat, lon, linhas], active only, sorted by id."""
     out = []
     for s in raw:
+        if not isinstance(s, dict) or s.get("id") in (None, ""):
+            continue
         if str(s.get("operational_status") or "").lower() == "inactive":
             continue
         try:
             lat = round(float(s["lat"]), 6)
             lon = round(float(s["lon"]), 6)
         except (KeyError, TypeError, ValueError):
+            continue
+        if not (math.isfinite(lat) and math.isfinite(lon)):
             continue
         lines = sorted(str(x) for x in (s.get("line_ids") or []))
         out.append([str(s["id"]), s.get("long_name") or "", lat, lon, lines])
