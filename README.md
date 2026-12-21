@@ -18,9 +18,16 @@ Verde até 3 min, amarelo de 4 a 10 min, cinzento acima disso, vermelho com aler
 - `widget/`: `widget.js` e `widget.json` do widget, mais os testes em `widget/test/`.
 - `tests/`: testes Python e os casos da grelha partilhados com o Node.
 
+## Dois operadores
+
+- **Carris Metropolitana**: paragens em `data/tiles/`, chegadas em tempo real da API pública.
+- **Carris (Lisboa)**: paragens e horários em `data/lisboa/`, feitos do GTFS público por `builder/lisboa.py`, duas vezes por semana. Só horário previsto: a Carris não tem tempo real aberto.
+
+O widget mostra as paragens dos dois até 800 m.
+
 ## Privacidade
 
-As coordenadas exatas nunca saem do iPhone. O GitHub só vê que quadrados de ~1 km foram pedidos. À Carris só vai o id da paragem.
+As coordenadas exatas nunca saem do iPhone. O GitHub só vê que quadrados de ~1 km foram pedidos. À Carris Metropolitana só vai o id da paragem. Os horários da Carris vêm do GitHub, que vê o id da paragem pedida.
 
 ## Correr localmente
 

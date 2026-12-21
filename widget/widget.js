@@ -215,7 +215,7 @@ async function loadData(ctx) {
 
 // ---- design: "Instrument numeral" (obsidian, graphite, ivory, titanium, transit yellow) ----
 // Carris Metropolitana identity: black ground, yellow for the brand (line plate, stop name, tint). Yellow means "Carris" only; "next 4-10 min" is amber.
-const BRAND = "#FFD21F", BLACK = "#0B0B0B", INK = "#F4F6F5", GRAY = "#A7ACAB", WELL = "#1A1A1A", LIT = "#2A2A2A", NEAR = "#FF9F43", GREEN = "#A3D9A5", ONGREEN = "#10301A", RED = "#EF6461";
+const BRAND = "#FFD21F", BLACK = "#0B0B0B", INK = "#F4F6F5", GRAY = "#A7ACAB", LIT = "#2A2A2A", NEAR = "#FF9F43", GREEN = "#A3D9A5", ONGREEN = "#10301A", RED = "#EF6461";
 const LEFT = { maxWidth: "infinity", frameAlign: "leading", textAlign: "leading" };
 const EDGE = { frameAlign: "trailing" };
 const ROOT = { containerBackground: BLACK, tint: BRAND, color: INK, lineGap: 3, padding: 4, maxWidth: "infinity", maxHeight: "infinity", spacing: 0, align: "leading" };
@@ -237,8 +237,10 @@ function when(b, zone) {
 }
 
 // What is left for each bus, counted by the phone itself; green pill when it is time to run
-function numeral(b, now, font) {
+function numeral(b, now, font, zone) {
   const o = { font, weight: "bold", accentable: true, monospacedDigit: true, fixedSize: true, lineLimit: 1, height: Math.round(font * (font >= 40 ? 1.2 : 1.1)) };
+  // Over an hour away: the clock time, since h:mm:ss is too wide and says less
+  if (b.t - now >= 3600000) return HStack({ spacing: 4, align: "baseline" }, t("às", 13, "bold", { fixedSize: true, color: b.tone === "alert" ? RED : GRAY }), t(hhmm(b.t, zone), font, "bold", { ...o, color: b.tone === "alert" ? RED : INK }));
   const live = Text({ timerInterval: [Math.min(now, b.t - 1000), b.t], countsDown: true, ...o, color: b.tone === "soon" ? ONGREEN : b.tone === "alert" ? RED : b.tone === "near" ? NEAR : INK });
   return b.tone === "soon" ? HStack({ background: GREEN, cornerRadius: 10, padding: { horizontal: 8 } }, live) : live;
 }
@@ -295,27 +297,29 @@ widget = {
     const all = board(ctx), top = all[0], wh = where(s, now), solo = s.near.length < 2;
     const nextEnd = round("arrow-right", "Paragem seguinte", "nextStop", solo, EDGE), again = round("arrow-clockwise", "Atualizar", "refresh", false, EDGE);
     const late = Math.floor((now - s.stopAt) / 60000), age = s.stopAt && late > 15 ? " · há " + (late < 60 ? late + " min" : Math.floor(late / 60) + " h") : "";
-    const name = (font) => second(short(wh.name), font, { privacy: true, color: BRAND, weight: "semibold", ...LEFT });
+    const head = short(wh.name) + (age || (wh.approx ? " · aprox." : ""));
+    const name = (font, lines = 1) => second(short(wh.name), font, { lineLimit: lines, lineGap: 0, privacy: true, color: BRAND, weight: "semibold", ...LEFT });
     if (!top) {
       const msg = !s.stopAt ? (s.locOff ? "Sem localização" : "A ler partidas") : !s.near.length ? f === "small" ? "Sem paragens a 800 m" : "Nenhuma paragem a menos de 800 m" : "Sem autocarros previstos";
       return VStack({ ...ROOT, spacing: 6 }, HStack({ spacing: 4, height: 32 }, Icon("clock", { font: 28, style: "duotone", color: GRAY, fill: LIT }), Spacer({ minLength: 0 }), nextEnd, again),
         Spacer({ minLength: 0 }), t(msg, f === "small" ? 15 : msg.length > 16 ? 20 : 28, "bold", { lineLimit: 4, ...LEFT }), f === "small" ? null : wh.name ? name(15) : s.stopAt ? second("Carris e Carris Metropolitana", 15, LEFT) : null);
     }
     const row = (b, h, first) => Link(wh.url, HStack({ spacing: 8, height: h, maxWidth: "infinity" }, plate(b),
-      t(short(b.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), HStack({ spacing: 6 }, first ? numeral(b, now, 20) : when(b, zone), mark(b))));
+      t(short(b.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), HStack({ spacing: 6 }, first ? numeral(b, now, 20, zone) : when(b, zone), mark(b))));
     const sieve = Button({ action: "filterLine", hidden: linesOf(s, now).length < 2 }, Icon("funnel", { style: top.on ? "fill" : "regular", label: top.on ? "Filtrado por linha" : "Filtrar por linha", font: 17, color: top.on ? BRAND : GRAY, width: 32, height: 32, ...EDGE }));
+    const long = short(wh.name).length > 16; // a long stop name takes 2 lines in small
     if (f === "small") return VStack({ ...ROOT, padding: { horizontal: 4 } }, HStack({ height: 32, spacing: 8 }, plate(top), mark(top), Spacer({ minLength: 0 }), nextEnd),
-      numeral(top, now, 28), Spacer({ minLength: 0 }), t(short(top.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), HStack({ padding: { top: 6 }, maxWidth: "infinity" }, name(13)));
+      numeral(top, now, 28, zone), Spacer({ minLength: 0 }), t(short(top.dest), 13, "semibold", { lineLimit: long ? 1 : 2, ...LEFT }), HStack({ padding: { top: long ? 4 : 6 }, maxWidth: "infinity" }, name(13, long ? 2 : 1)));
     if (f === "medium") return HStack({ ...ROOT, padding: { horizontal: 4, bottom: 4 }, spacing: 8, align: "top" },
-      List({ id: "deps", spacing: 0 }, Header({ height: 32 }, second(short(wh.name) + (age || (wh.approx ? " · aprox." : "")), 15, { privacy: true, minScale: 0.8, color: BRAND, weight: "semibold", ...LEFT })), all.map((b, i) => row(b, (H - 68) / 2, i === 0))),
+      List({ id: "deps", spacing: 0 }, Header({ height: 32 }, second(head, head.length > 16 ? 13 : 15, { privacy: true, lineLimit: 2, lineGap: 0, color: BRAND, weight: "semibold", ...LEFT })), all.map((b, i) => row(b, (H - 68) / 2, i === 0))),
       VStack({ spacing: 8, width: 32, frameAlign: "topTrailing" }, nextEnd, again, sieve));
     // Large, extraLarge and iPad: the next bus on top, then the ones after it
     const xl = f === "extraLarge", wide = f === "extraWide", rest = all.slice(1), go = (...c) => Link(wh.url, ...c);
     const hero = HStack({ spacing: 16, height: HERO, align: "top", maxWidth: "infinity" },
-      VStack({ align: "leading", spacing: 0, width: 160 }, HStack({ spacing: 8, height: 32 }, HStack({ spacing: 8 }, plate(top), mark(top)), Spacer({ minLength: 0 }), sieve, nextEnd), go(numeral(top, now, 48))),
-      go(VStack({ align: "leading", spacing: 4, maxWidth: "infinity" }, t(short(top.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), name(13), second(age ? "Dados" + age.slice(2) : wh.meta, 13, { privacy: true, lineLimit: 2, ...LEFT }))));
+      VStack({ align: "leading", spacing: 0, width: 160 }, HStack({ spacing: 8, height: 32 }, HStack({ spacing: 8 }, plate(top), mark(top)), Spacer({ minLength: 0 }), sieve, nextEnd), go(numeral(top, now, 48, zone))),
+      go(VStack({ align: "leading", spacing: 4, maxWidth: "infinity" }, t(short(top.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), name(13, 2), second(age ? "Dados" + age.slice(2) : wh.meta, 13, { privacy: true, lineLimit: 2, ...LEFT }))));
     // Only in the largest sizes: the other nearby stops, with distance
-    const cell = (x) => VStack({ align: "leading", spacing: 6, padding: { horizontal: 8 }, height: 40, maxWidth: "infinity", background: WELL, cornerRadius: 10 },
+    const cell = (x) => VStack({ align: "leading", spacing: 6, height: 40, maxWidth: "infinity", frameAlign: "leading" },
       t(short(x.name), 13, "semibold", { privacy: true }), second(formatDistance(x.d, trust(s, now)).dist || "—", 13, { privacy: true }));
     const others = s.near.filter((_, i) => i !== s.pick).slice(0, 4);
     const plats = VStack({ spacing: 8, height: 88, label: "Outras paragens perto" }, others.length ? [HStack({ spacing: 8 }, others.slice(0, 2).map(cell)), HStack({ spacing: 8 }, others.slice(2).map(cell))] : second("Sem outras paragens por perto", 13, LEFT));

@@ -1,97 +1,97 @@
 {
  "small": {
-  "code": "UJM",
-  "sees": "Black square: yellow plate 3001, broadcast icon and arrow; large orange 4:57; Almada in white and Cacilhas P10 in yellow.",
+  "code": "HGX",
+  "sees": "Black square: yellow plate 3001, broadcast icon and arrow; large green pill 2:13; Almada in white and Cacilhas P10 in yellow.",
   "worst": "It has no filter button; only the next bus shows.",
   "fault": "none"
  },
  "small-later": {
-  "code": "EWT",
-  "sees": "Black square: yellow plate 3001, broadcast icon and arrow; large orange 4:50; Almada in white and Cacilhas P10 in yellow.",
+  "code": "AXT",
+  "sees": "Black square: yellow plate 3001, broadcast icon and arrow; large green pill 2:06; Almada in white and Cacilhas P10 in yellow.",
   "worst": "It has no filter button; only the next bus shows.",
   "fault": "none"
  },
  "medium": {
-  "code": "EJG",
-  "sees": "Yellow Cacilhas P10 with page arrows; row 3001 Almada 4:56 orange, row 3005 Seixal framed às 20:36; right column with arrow, refresh and funnel.",
+  "code": "HYX",
+  "sees": "Yellow Cacilhas P10 with page arrows; row 3001 Almada green pill 2:13, row 3005 Seixal framed às 20:41; right column with arrow, refresh and funnel.",
   "worst": "The funnel sits slightly higher than the centre of the second row, and three arrows share the header line.",
   "fault": "none"
  },
  "medium-later": {
-  "code": "UWM",
-  "sees": "Yellow Cacilhas P10 with page arrows; row 3001 Almada 4:50 orange, row 3005 Seixal framed às 20:36; right column with arrow, refresh and funnel.",
+  "code": "CJY",
+  "sees": "Yellow Cacilhas P10 with page arrows; row 3001 Almada green pill 2:06, row 3005 Seixal framed às 20:41; right column with arrow, refresh and funnel.",
   "worst": "The funnel sits slightly higher than the centre of the second row, and three arrows share the header line.",
   "fault": "none"
  },
  "large": {
-  "code": "KZC",
-  "sees": "Plate 3001, broadcast, funnel and arrow over a big orange 4:56; Almada, Cacilhas P10, 30 m · 1 min a pé; Seguintes with 4 rows, 3535 framed in red with a warning.",
+  "code": "VTM",
+  "sees": "Plate 3001, broadcast, funnel and arrow over a big green pill 2:13; Almada, Cacilhas P10, 30 m · 1 min a pé; Seguintes with 4 rows, 3535 framed in red with a warning.",
   "worst": "The four small marks in the top line stand close to each other.",
   "fault": "none"
  },
  "large-later": {
-  "code": "YKD",
-  "sees": "Plate 3001, broadcast, funnel and arrow over a big orange 4:50; Almada, Cacilhas P10, 30 m · 1 min a pé; Seguintes with 4 rows, 3535 framed in red with a warning.",
+  "code": "YAW",
+  "sees": "Plate 3001, broadcast, funnel and arrow over a big green pill 2:06; Almada, Cacilhas P10, 30 m · 1 min a pé; Seguintes with 4 rows, 3535 framed in red with a warning.",
   "worst": "The four small marks in the top line stand close to each other.",
   "fault": "none"
  },
  "extraLarge": {
-  "code": "QZF",
-  "sees": "Top as large with 4:56; 2 by 2 block of other stops; Seguintes with 5 rows; red warning Desvio na linha 3535 on 2 lines.",
-  "worst": "The boxes of the other stops are barely lighter than the ground.",
+  "code": "PJW",
+  "sees": "Top as large with 2:13; 2 by 2 block of other stops; Seguintes with 5 rows; red warning Desvio na linha 3535 on 2 lines.",
+  "worst": "The other stops have no heading that says what they are.",
   "fault": "none"
  },
  "extraLarge-later": {
-  "code": "NPC",
-  "sees": "Top as large with 4:50; 2 by 2 block of other stops; Seguintes with 5 rows; red warning Desvio na linha 3535 on 2 lines.",
-  "worst": "The boxes of the other stops are barely lighter than the ground.",
+  "code": "SRG",
+  "sees": "Top as large with 2:06; 2 by 2 block of other stops; Seguintes with 5 rows; red warning Desvio na linha 3535 on 2 lines.",
+  "worst": "The other stops have no heading that says what they are.",
   "fault": "none"
  },
  "extraWide": {
-  "code": "HER",
-  "sees": "Left: plate, funnel, arrow, orange 4:56, other stops and the Desvio warning; right: Seguintes with page arrows, refresh and 7 rows.",
+  "code": "SKZ",
+  "sees": "Left: plate, funnel, arrow, green pill 2:12, other stops and the Desvio warning; right: Seguintes with page arrows, refresh and 7 rows.",
   "worst": "Empty band between the other stops and the warning on the left.",
   "fault": "none"
  },
  "extraWide-later": {
-  "code": "YGK",
-  "sees": "Left: plate, funnel, arrow, orange 4:50, other stops and the Desvio warning; right: Seguintes with page arrows, refresh and 7 rows.",
+  "code": "PMF",
+  "sees": "Left: plate, funnel, arrow, green pill 2:06, other stops and the Desvio warning; right: Seguintes with page arrows, refresh and 7 rows.",
   "worst": "Empty band between the other stops and the warning on the left.",
   "fault": "none"
  },
  "circular": {
-  "code": "YBG",
-  "sees": "Small blue lock-screen tile with the line number 3001 on top and the time 20:33 larger below it, both white and centred.",
+  "code": "KLS",
+  "sees": "Small blue lock-screen tile with the line number 3001 on top and the time 20:38 larger below it, both white and centred.",
   "worst": "No word says what the time is.",
   "fault": "none"
  },
  "circular-later": {
-  "code": "RBU",
-  "sees": "Small blue lock-screen tile with the line number 3001 on top and the time 20:33 larger below it, both white and centred.",
+  "code": "CYK",
+  "sees": "Small blue lock-screen tile with the line number 3001 on top and the time 20:38 larger below it, both white and centred.",
   "worst": "No word says what the time is.",
   "fault": "none"
  },
  "rectangular": {
-  "code": "UEK",
-  "sees": "Blue lock-screen box with 2 white lines at the left edge: 3001 às 20:33 in semibold, and Almada under it in regular.",
+  "code": "UXG",
+  "sees": "Blue lock-screen box with 2 white lines at the left edge: 3001 às 20:38 in semibold, and Almada under it in regular.",
   "worst": "The stop is not named.",
   "fault": "none"
  },
  "rectangular-later": {
-  "code": "UMJ",
-  "sees": "Blue lock-screen box with 2 white lines at the left edge: 3001 às 20:33 in semibold, and Almada under it in regular.",
+  "code": "AVN",
+  "sees": "Blue lock-screen box with 2 white lines at the left edge: 3001 às 20:38 in semibold, and Almada under it in regular.",
   "worst": "The stop is not named.",
   "fault": "none"
  },
  "inline": {
-  "code": "FDP",
-  "sees": "One white line of text centred on a blue lock-screen strip: 3001 às 20:33, with nothing else beside it.",
+  "code": "BBL",
+  "sees": "One white line of text centred on a blue lock-screen strip: 3001 às 20:38, with nothing else beside it.",
   "worst": "No destination.",
   "fault": "none"
  },
  "inline-later": {
-  "code": "QFN",
-  "sees": "One white line of text centred on a blue lock-screen strip: 3001 às 20:33, with nothing else beside it.",
+  "code": "JPJ",
+  "sees": "One white line of text centred on a blue lock-screen strip: 3001 às 20:38, with nothing else beside it.",
   "worst": "No destination.",
   "fault": "none"
  }

@@ -56,3 +56,9 @@ test("a timetable that does not cover today fails instead of saying there are no
   w.fetch = net([], { meta: { ...META, days: [[DAY - 9 * 86400, [1]]] } }); at(38.7265);
   await assert.rejects(w.loadData(fresh()), /timetable/);
 });
+
+test("a bus more than an hour away shows its clock time, not a countdown", () => {
+  const s = (min) => JSON.stringify(w.numeral({ t: NOW + min * 60000, tone: "far" }, NOW, 48));
+  assert.ok(!s(76).includes("timerInterval"));
+  assert.ok(s(59).includes("timerInterval"));
+});
