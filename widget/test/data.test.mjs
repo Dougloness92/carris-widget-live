@@ -198,3 +198,20 @@ test("when nothing is within 1 km the search widens to 5x5 and finds the farther
   assert.equal(ctx.state.near[0].id, "FAR");
   assert.deepEqual(J(tileUrls(log)), ["3868_-730"]);
 });
+
+// ---- the API prefixes line and route ids of some areas with an agency tag: "[BNA17]2029" ----
+test("buildRows shows the line without the agency tag", () => {
+  const S = Math.floor(NOW / 1000);
+  const rows = w.buildRows([{ line_id: "[BNA17]2029", headsign: "Moscavide", scheduled_arrival_unix: S + 600, estimated_arrival_unix: null, observed_arrival_unix: null }], NOW, new Set());
+  assert.equal(rows[0].line, "2029");
+});
+
+test("alertsFor matches a tagged route id and a tagged line id to the bare line of the stop", () => {
+  const al = [
+    { informed_entity: [{ route_id: "[BNA17]2029_0" }], header_text: { translation: [{ language: "pt", text: "A" }] } },
+    { informed_entity: [{ line_id: "[BNA17]2029" }], header_text: { translation: [{ language: "pt", text: "B" }] } },
+  ];
+  const r = w.alertsFor(al, "070587", ["2029"], NOW);
+  assert.deepEqual(J(r.map((x) => x.title)), ["A", "B"]);
+  assert.deepEqual(J(r[0].lines), ["2029"]);
+});

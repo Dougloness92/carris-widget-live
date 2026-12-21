@@ -69,6 +69,9 @@ async function fetchTiles(ids) {
   return parts.flat();
 }
 
+// Some areas tag line and route ids with an agency: "[BNA17]2029" -> "2029" (the stop index has the bare ids)
+const bare = (id) => String(id).replace(/^\[[^\]]*\]/, "");
+
 function median(xs) {
   const s = [...xs].sort((a, b) => a - b);
   const m = s.length >> 1;
@@ -82,7 +85,7 @@ function buildRows(arrivals, nowMs, alertLines) {
     const est = a.estimated_arrival_unix;
     const sec = est != null ? est : a.scheduled_arrival_unix;
     if (sec == null || sec * 1000 < nowMs - 30000) continue;
-    live.push({ line: String(a.line_id), dest: a.headsign || "", t: sec * 1000, rt: est != null, sch: a.scheduled_arrival_unix });
+    live.push({ line: bare(a.line_id), dest: a.headsign || "", t: sec * 1000, rt: est != null, sch: a.scheduled_arrival_unix });
   }
   const sched = {};
   for (const r of live) if (r.sch != null) (sched[r.line] = sched[r.line] || []).push(r.sch);
@@ -111,9 +114,9 @@ function alertsFor(alerts, stopId, lines, nowMs) {
       const s = e.stop_id ?? e.stopId;
       if (s != null && String(s) === String(stopId)) stopHit = true;
       const l = e.line_id ?? e.lineId;
-      if (l != null && lines.includes(String(l))) hit.add(String(l));
+      if (l != null && lines.includes(bare(l))) hit.add(bare(l));
       const r = e.route_id ?? e.routeId;
-      if (r != null) for (const ln of lines) if (String(r) === ln || String(r).startsWith(ln + "_")) hit.add(ln);
+      if (r != null) for (const ln of lines) if (bare(r) === ln || bare(r).startsWith(ln + "_")) hit.add(ln);
     }
     if (!stopHit && !hit.size) continue;
     const ht = al.header_text || al.headerText;
