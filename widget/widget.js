@@ -173,22 +173,23 @@ async function loadData(ctx) {
 }
 
 // ---- design: "Instrument numeral" (obsidian, graphite, ivory, titanium, transit yellow) ----
-const INK = "#F4F6F5", GRAY = "#A1ABA9", WELL = "#1B2229", LIT = "#2B353F", GOLD = "#E8DF79", GREEN = "#A3D9A5", ONGREEN = "#10301A", RED = "#EF6461";
+// Carris Metropolitana identity: black ground, yellow for the brand (line plate, stop name, tint). Yellow means "Carris" only; "next 4-10 min" is amber.
+const BRAND = "#FFD21F", BLACK = "#0B0B0B", INK = "#F4F6F5", GRAY = "#A7ACAB", WELL = "#1A1A1A", LIT = "#2A2A2A", NEAR = "#FF9F43", GREEN = "#A3D9A5", ONGREEN = "#10301A", RED = "#EF6461";
 const LEFT = { maxWidth: "infinity", frameAlign: "leading", textAlign: "leading" };
 const EDGE = { frameAlign: "trailing" };
-const ROOT = { containerBackground: "#101419", tint: GOLD, color: INK, lineGap: 3, padding: 4, maxWidth: "infinity", maxHeight: "infinity", spacing: 0, align: "leading" };
+const ROOT = { containerBackground: BLACK, tint: BRAND, color: INK, lineGap: 3, padding: 4, maxWidth: "infinity", maxHeight: "infinity", spacing: 0, align: "leading" };
 const HERO = 100;
 const t = (s, font, weight, o = {}) => Text(String(s), { font, weight, color: INK, lineLimit: 1, ...o });
 const second = (s, font, o = {}) => t(s, font, "regular", { color: GRAY, ...o });
 const short = (s) => String(s).replace(/\s*\([^)]*\)/g, "").trim() || String(s); // "Cacilhas (Terminal) P10" -> "Cacilhas P10"
 const round = (icon, label, action, hidden, o = {}) => Button({ action, hidden }, Icon(icon, { label, font: 17, color: GRAY, width: 32, height: 32, ...o }));
 const hhmm = (ms, zone) => new Intl.DateTimeFormat("pt-PT", { timeZone: zone, hour: "2-digit", minute: "2-digit" }).format(ms);
-const plate = (l) => ZStack({ width: 44, height: 24 }, RoundedRectangle({ radius: 6, fill: LIT, width: 44, height: 24 }), t(l, 13, "bold", { monospacedDigit: true }));
+const plate = (l) => ZStack({ width: 44, height: 24 }, RoundedRectangle({ radius: 6, fill: BRAND, width: 44, height: 24 }), t(l, 13, "bold", { monospacedDigit: true, color: BLACK }));
 const mark = (b) => b.alert ? Icon("warning", { font: 17, color: RED, label: "Alerta de serviço" })
   : Icon(b.rt ? "broadcast" : "clock", { font: 17, color: GRAY, label: b.rt ? "Tempo real" : "Horário programado" });
 // Departure time; the next ones get a 2 pt frame so the state is not colour alone
 function when(b, zone) {
-  const c = b.tone === "alert" ? RED : b.tone === "soon" ? GREEN : b.tone === "near" ? GOLD : GRAY;
+  const c = b.tone === "alert" ? RED : b.tone === "soon" ? GREEN : b.tone === "near" ? NEAR : GRAY;
   const x = t("às " + hhmm(b.t, zone), 13, "bold", { monospacedDigit: true, fixedSize: true, color: c });
   if (b.tone === "soon") return HStack({ background: GREEN, cornerRadius: 6, padding: { horizontal: 6, vertical: 2 } }, t("às " + hhmm(b.t, zone), 13, "bold", { monospacedDigit: true, fixedSize: true, color: ONGREEN }));
   return b.tone === "far" ? x : HStack({ border: { color: c, width: 2 }, cornerRadius: 6, padding: { horizontal: 6, vertical: 2 } }, x);
@@ -197,7 +198,7 @@ function when(b, zone) {
 // What is left for each bus, counted by the phone itself; green pill when it is time to run
 function numeral(b, now, font) {
   const o = { font, weight: "bold", accentable: true, monospacedDigit: true, fixedSize: true, lineLimit: 1, height: Math.round(font * (font >= 40 ? 1.2 : 1.1)) };
-  const live = Text({ timerInterval: [Math.min(now, b.t - 1000), b.t], countsDown: true, ...o, color: b.tone === "soon" ? ONGREEN : b.tone === "alert" ? RED : b.tone === "near" ? GOLD : INK });
+  const live = Text({ timerInterval: [Math.min(now, b.t - 1000), b.t], countsDown: true, ...o, color: b.tone === "soon" ? ONGREEN : b.tone === "alert" ? RED : b.tone === "near" ? NEAR : INK });
   return b.tone === "soon" ? HStack({ background: GREEN, cornerRadius: 10, padding: { horizontal: 8 } }, live) : live;
 }
 
@@ -235,7 +236,7 @@ widget = {
     const f = ctx.family, H = ctx.height, now = ctx.now, zone = ctx.timeZone, s = ctx.state;
     const all = board(ctx), top = all[0], wh = where(s, now), solo = s.near.length < 2;
     const nextEnd = round("arrow-right", "Paragem seguinte", "nextStop", solo, EDGE), again = round("arrow-clockwise", "Atualizar", "refresh", false, EDGE);
-    const name = (font) => second(short(wh.name), font, { privacy: true, ...LEFT });
+    const name = (font) => second(short(wh.name), font, { privacy: true, color: BRAND, weight: "semibold", ...LEFT });
     if (!top) {
       const msg = !s.stopAt ? (s.locOff ? "Sem localização" : "A ler partidas") : !s.near.length ? "Sem paragens por perto" : "Sem autocarros previstos";
       return VStack({ ...ROOT, spacing: 6 }, HStack({ spacing: 4, height: 32 }, Icon("clock", { font: 28, style: "duotone", color: GRAY, fill: LIT }), Spacer({ minLength: 0 }), nextEnd, again),
@@ -246,7 +247,7 @@ widget = {
     if (f === "small") return VStack({ ...ROOT, padding: { horizontal: 4 } }, HStack({ height: 32, spacing: 8 }, plate(top.line), mark(top), Spacer({ minLength: 0 }), nextEnd),
       numeral(top, now, 28), Spacer({ minLength: 0 }), t(short(top.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), HStack({ padding: { top: 6 }, maxWidth: "infinity" }, name(13)));
     if (f === "medium") return HStack({ ...ROOT, padding: { horizontal: 4, bottom: 4 }, spacing: 8, align: "top" },
-      List({ id: "deps", spacing: 0 }, Header({ height: 32 }, second(short(wh.name) + (wh.approx ? " · aprox." : ""), 15, { privacy: true, minScale: 0.8, ...LEFT })), all.map((b, i) => row(b, (H - 68) / 2, i === 0))),
+      List({ id: "deps", spacing: 0 }, Header({ height: 32 }, second(short(wh.name) + (wh.approx ? " · aprox." : ""), 15, { privacy: true, minScale: 0.8, color: BRAND, weight: "semibold", ...LEFT })), all.map((b, i) => row(b, (H - 68) / 2, i === 0))),
       VStack({ spacing: 8, width: 32, frameAlign: "topTrailing" }, nextEnd, again));
     // Large, extraLarge and iPad: the next bus on top, then the ones after it
     const xl = f === "extraLarge", wide = f === "extraWide", rest = all.slice(1), go = (...c) => Link(SITE + wh.id, ...c);
