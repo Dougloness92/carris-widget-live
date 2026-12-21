@@ -1,0 +1,35 @@
+name: probe-carris-lisboa
+on:
+  push:
+    branches: [probe-carris-lisboa]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sSL -m 120 -A carris-widget-live -o g.zip -w "http=%{http_code} bytes=%{size_download} type=%{content_type}\n" https://gateway.carris.pt/gateway/gtfs/api/v2.8/GTFS
+          unzip -l g.zip
+          python3 - <<'P'
+          import zipfile,csv,io,math,collections
+          z=zipfile.ZipFile("g.zip")
+          def rd(n):
+              return csv.DictReader(io.TextIOWrapper(z.open(n),"utf-8-sig"))
+          for n in z.namelist():
+              t=io.TextIOWrapper(z.open(n),"utf-8-sig"); print("==",n); [print(t.readline().strip()[:260]) for _ in range(3)]
+          P=(38.7262,-9.1305)
+          S=list(rd("stops.txt")); print("stops",len(S))
+          d=lambda s:math.hypot((float(s["stop_lat"])-P[0])*111195,(float(s["stop_lon"])-P[1])*111195*math.cos(math.radians(P[0])))
+          near=sorted(S,key=d)[:8]
+          trip={t["trip_id"]:t for t in rd("trips.txt")}; route={r["route_id"]:r["route_short_name"] for r in rd("routes.txt")}
+          c=collections.Counter(); lines=collections.defaultdict(set); times=collections.defaultdict(set); n=0
+          for x in rd("stop_times.txt"):
+              n+=1; t=trip[x["trip_id"]]; c[x["stop_id"]]+=1; lines[x["stop_id"]].add(route[t["route_id"]])
+              times[x["stop_id"]].add((t["route_id"],t.get("trip_headsign"),t["service_id"],x["departure_time"]))
+          print("stop_times",n,"trips",len(trip),"services",len({t["service_id"] for t in trip.values()}),"stops used",len(c),"distinct",sum(map(len,times.values())))
+          for s in near: print(round(d(s)),s["stop_id"],s["stop_name"],sorted(lines[s["stop_id"]]),c[s["stop_id"]])
+          for f in ("calendar.txt","calendar_dates.txt"):
+              if f in z.namelist():
+                  R=list(rd(f)); print(f,len(R),R[:4])
+          P
