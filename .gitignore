@@ -1,0 +1,6 @@
+widget/index.html
+widget/preview.json
+widget/replies.json
+widget/sheet-*.png
+__pycache__/
+.pytest_cache/

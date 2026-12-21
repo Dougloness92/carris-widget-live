@@ -125,14 +125,14 @@ function alertsFor(alerts, stopId, lines, nowMs) {
 async function loadStop(ctx) {
   const s = ctx.state;
   const stop = s.near[s.pick];
-  if (!stop) { s.rows = []; s.alerts = []; s.stopAt = ctx.now; return; }
+  if (!stop) { s.deps = []; s.notes = []; s.stopAt = ctx.now; return; }
   const [ra, rl] = await Promise.all([fetch(API + "/arrivals/by_stop/" + stop.id), fetch(API + "/alerts")]);
   if (!ra.ok) throw new Error("arrivals: HTTP " + ra.status);
   if (!rl.ok) throw new Error("alerts: HTTP " + rl.status);
   const arrivals = await ra.json();
   if (!Array.isArray(arrivals)) throw new Error("arrivals: unexpected payload");
-  s.alerts = alertsFor(await rl.json(), stop.id, stop.lines, ctx.now);
-  s.rows = buildRows(arrivals, ctx.now, new Set(s.alerts.flatMap((a) => a.lines)));
+  s.notes = alertsFor(await rl.json(), stop.id, stop.lines, ctx.now);
+  s.deps = buildRows(arrivals, ctx.now, new Set(s.notes.flatMap((a) => a.lines)));
   s.stopAt = ctx.now;
 }
 
@@ -142,7 +142,7 @@ async function loadData(ctx) {
   try {
     p = await location.current({ maxAge: 120, precise: true });
   } catch (e) {
-    s.near = []; s.rows = []; s.alerts = []; s.here = null; s.anchor = null; // never show a stale stop as "near you"
+    s.near = []; s.deps = []; s.notes = []; s.here = null; s.anchor = null; s.stopAt = 0; // never show a stale stop as "near you"
     throw e;
   }
   const lat = p.latitude;
@@ -158,3 +158,104 @@ async function loadData(ctx) {
   }
   await loadStop(ctx);
 }
+
+// ---- design: "Instrument numeral" (obsidian, graphite, ivory, titanium, transit yellow) ----
+const INK = "#F4F6F5", GRAY = "#A1ABA9", WELL = "#1B2229", LIT = "#2B353F", GOLD = "#E8DF79", GREEN = "#A3D9A5", ONGREEN = "#10301A", RED = "#EF6461";
+const LEFT = { maxWidth: "infinity", frameAlign: "leading", textAlign: "leading" };
+const EDGE = { frameAlign: "trailing" };
+const ROOT = { containerBackground: "#101419", tint: GOLD, color: INK, lineGap: 3, padding: 4, maxWidth: "infinity", maxHeight: "infinity", spacing: 0, align: "leading" };
+const HERO = 100;
+const t = (s, font, weight, o = {}) => Text(String(s), { font, weight, color: INK, lineLimit: 1, ...o });
+const second = (s, font, o = {}) => t(s, font, "regular", { color: GRAY, ...o });
+const short = (s) => String(s).replace(/\s*\([^)]*\)/g, "").trim() || String(s); // "Cacilhas (Terminal) P10" -> "Cacilhas P10"
+const round = (icon, label, action, hidden, o = {}) => Button({ action, hidden }, Icon(icon, { label, font: 17, color: GRAY, width: 32, height: 32, ...o }));
+const hhmm = (ms, zone) => new Intl.DateTimeFormat("pt-PT", { timeZone: zone, hour: "2-digit", minute: "2-digit" }).format(ms);
+const plate = (l) => ZStack({ width: 44, height: 24 }, RoundedRectangle({ radius: 6, fill: LIT, width: 44, height: 24 }), t(l, 13, "bold", { monospacedDigit: true }));
+const mark = (b) => b.alert ? Icon("warning", { font: 17, color: RED, label: "Alerta de serviço" })
+  : Icon(b.rt ? "broadcast" : "clock", { font: 17, color: GRAY, label: b.rt ? "Tempo real" : "Horário programado" });
+// Departure time; the next ones get a 2 pt frame so the state is not colour alone
+function when(b, zone) {
+  const c = b.tone === "alert" ? RED : b.tone === "soon" ? GREEN : b.tone === "near" ? GOLD : GRAY;
+  const x = t("às " + hhmm(b.t, zone), 13, "bold", { monospacedDigit: true, fixedSize: true, color: c });
+  if (b.tone === "soon") return HStack({ background: GREEN, cornerRadius: 6, padding: { horizontal: 6, vertical: 2 } }, t("às " + hhmm(b.t, zone), 13, "bold", { monospacedDigit: true, fixedSize: true, color: ONGREEN }));
+  return b.tone === "far" ? x : HStack({ border: { color: c, width: 2 }, cornerRadius: 6, padding: { horizontal: 6, vertical: 2 } }, x);
+}
+
+// What is left for each bus, counted by the phone itself; green pill when it is time to run
+function numeral(b, now, font) {
+  const o = { font, weight: "bold", accentable: true, monospacedDigit: true, fixedSize: true, lineLimit: 1, height: Math.round(font * (font >= 40 ? 1.2 : 1.1)) };
+  const live = Text({ timerInterval: [Math.min(now, b.t - 1000), b.t], countsDown: true, ...o, color: b.tone === "soon" ? ONGREEN : b.tone === "alert" ? RED : b.tone === "near" ? GOLD : INK });
+  return b.tone === "soon" ? HStack({ background: GREEN, cornerRadius: 10, padding: { horizontal: 8 } }, live) : live;
+}
+
+// Departures still to come, recomputed at each picture so timeline entries drop buses that have gone
+function board(ctx) {
+  const now = ctx.now, flagged = new Set((ctx.state.notes || []).flatMap((a) => a.lines));
+  return (ctx.state.deps || []).filter((r) => r.t >= now - 30000).map((r) => {
+    const mins = Math.max(0, Math.round((r.t - now) / 60000)), alert = flagged.has(r.line);
+    return { ...r, mins, alert, tone: tone(mins, alert) };
+  });
+}
+
+function where(s) {
+  const st = s.near[s.pick];
+  if (!st) return { id: "", name: "", meta: "" };
+  const d = formatDistance(st.d, s.here ? s.here.acc : Infinity);
+  return { id: st.id, name: st.name, meta: d.dist ? [d.dist, d.walk].filter(Boolean).join(" · ") : "Localização aproximada" };
+}
+
+widget = {
+  layout: 2,
+  initialState: { here: null, near: [], anchor: null, pick: 0, deps: [], notes: [], stopAt: 0 }, refreshMinutes: 10,
+  load: (ctx) => loadData(ctx),
+  actions: {
+    async refresh(ctx) { await loadData(ctx); },
+    async nextStop(ctx) { const s = ctx.state; if (s.near.length < 2) return; s.pick = (s.pick + 1) % s.near.length; await loadStop(ctx); },
+  },
+  leftOut: { small: ["refresh"] },
+  // Every 5 minutes for an hour: buses that left drop out and the colours follow the clock
+  timeline(ctx) { const m0 = Math.floor(ctx.now / 300000) * 300000; return Array.from({ length: 12 }, (_, i) => ({ at: m0 + (i + 1) * 300000 + 1000, state: {} })); },
+  render(ctx) {
+    const f = ctx.family, H = ctx.height, now = ctx.now, zone = ctx.timeZone, s = ctx.state;
+    const all = board(ctx), top = all[0], wh = where(s), solo = s.near.length < 2;
+    const nextEnd = round("arrow-right", "Paragem seguinte", "nextStop", solo, EDGE), again = round("arrow-clockwise", "Atualizar", "refresh", false, EDGE);
+    const name = (font) => second(short(wh.name), font, { privacy: true, ...LEFT });
+    if (!top) {
+      const msg = !s.stopAt ? "A ler partidas" : !s.near.length ? "Sem paragens por perto" : "Sem autocarros previstos";
+      return VStack({ ...ROOT, spacing: 6 }, HStack({ spacing: 4, height: 32 }, Icon("clock", { font: 28, style: "duotone", color: GRAY, fill: LIT }), Spacer({ minLength: 0 }), nextEnd, again),
+        Spacer({ minLength: 0 }), t(msg, f === "small" ? 15 : msg.length > 16 ? 20 : 28, "bold", { lineLimit: 3, ...LEFT }), wh.name && f !== "small" ? name(15) : null);
+    }
+    const row = (b, h, first) => Link(SITE + wh.id, HStack({ spacing: 8, height: h, maxWidth: "infinity" }, plate(b.line),
+      t(short(b.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), HStack({ spacing: 6 }, first ? numeral(b, now, 20) : when(b, zone), mark(b))));
+    if (f === "small") return VStack({ ...ROOT, padding: { horizontal: 4 } }, HStack({ height: 32, spacing: 8 }, plate(top.line), mark(top), Spacer({ minLength: 0 }), nextEnd),
+      numeral(top, now, 28), Spacer({ minLength: 0 }), t(short(top.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), HStack({ padding: { top: 6 }, maxWidth: "infinity" }, name(13)));
+    if (f === "medium") return HStack({ ...ROOT, padding: { horizontal: 4, bottom: 4 }, spacing: 8, align: "top" },
+      List({ id: "deps", spacing: 0 }, Header({ height: 32 }, name(15)), all.map((b, i) => row(b, (H - 68) / 2, i === 0))),
+      VStack({ spacing: 8, width: 32, frameAlign: "topTrailing" }, nextEnd, again));
+    // Large, extraLarge and iPad: the next bus on top, then the ones after it
+    const xl = f === "extraLarge", wide = f === "extraWide", rest = all.slice(1), go = (...c) => Link(SITE + wh.id, ...c);
+    const hero = HStack({ spacing: 16, height: HERO, align: "top", maxWidth: "infinity" },
+      VStack({ align: "leading", spacing: 0, width: 160 }, HStack({ spacing: 8, height: 32 }, HStack({ spacing: 8 }, plate(top.line), mark(top)), Spacer({ minLength: 0 }), nextEnd), go(numeral(top, now, 48))),
+      go(VStack({ align: "leading", spacing: 4, maxWidth: "infinity" }, t(short(top.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), name(13), second(wh.meta, 13, { privacy: true, lineLimit: 2, ...LEFT }))));
+    // Only in the largest sizes: the other nearby stops, with distance
+    const cell = (x) => VStack({ align: "leading", spacing: 6, padding: { horizontal: 8 }, height: 40, maxWidth: "infinity", background: WELL, cornerRadius: 10 },
+      t(short(x.name), 13, "semibold", { privacy: true }), second(formatDistance(x.d, s.here ? s.here.acc : Infinity).dist || "—", 13, { privacy: true }));
+    const others = s.near.filter((_, i) => i !== s.pick).slice(0, 4);
+    const plats = VStack({ spacing: 8, height: 88, label: "Outras paragens perto" }, others.length ? [HStack({ spacing: 8 }, others.slice(0, 2).map(cell)), HStack({ spacing: 8 }, others.slice(2).map(cell))] : second("Sem outras paragens por perto", 13, LEFT));
+    const alert = (s.notes || [])[0];
+    const nt = HStack({ spacing: 12, height: 36, maxWidth: "infinity", align: "top" }, Icon(alert ? "warning" : "check-circle", { font: 17, color: alert ? RED : GREEN, label: alert ? "Alerta de serviço" : "Sem alertas" }),
+      t(alert ? alert.title : top.freq ? "Linha " + top.line + ": a cada " + top.freq + " min" : "Serviço normal nesta paragem", 13, "semibold", { lineLimit: 2, ...LEFT }));
+    const listH = wide ? H - 40 : H - 40 - HERO - 12 - (xl ? 88 + 12 + 36 + 12 : 0), n = Math.max(1, Math.floor((listH - 32) / 40)), rh = (listH - 32) / n;
+    const list = ZStack({ align: "topTrailing" }, List({ id: "deps", spacing: 0 }, Header({ height: 32, padding: { trailing: 32 } }, t(rest.length ? "Seguintes" : "Sem mais partidas", 17, "semibold", LEFT)),
+      rest.map((b) => row(b, rh))), again);
+    if (wide) return HStack({ ...ROOT, spacing: 32, align: "top" }, VStack({ align: "leading", spacing: 16, maxWidth: "infinity", maxHeight: "infinity" }, hero, plats, Spacer({ minLength: 0 }), nt), VStack({ maxWidth: "infinity", maxHeight: "infinity" }, list));
+    return VStack({ ...ROOT, spacing: 12, padding: { horizontal: 4, top: 4, bottom: xl ? 4 : 0 } }, hero, xl ? plats : null, list, xl ? nt : null);
+  },
+  extraWide: (ctx) => widget.render(ctx),
+  lockScreen: {
+    circular: (ctx) => { const b = board(ctx)[0]; return VStack({ spacing: 0 }, Text(b ? b.line : "—", { font: 13, weight: "semibold", lineLimit: 1, minScale: 0.6 }), Text(b ? hhmm(b.t, ctx.timeZone) : "–", { font: 15, weight: "bold", lineLimit: 1, minScale: 0.6 })); },
+    rectangular: (ctx) => { const b = board(ctx)[0]; return VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" },
+      Text(b ? b.line + " às " + hhmm(b.t, ctx.timeZone) : "Carris", { font: 15, weight: "semibold", lineLimit: 1 }), Text(b ? short(b.dest) : "Sem partidas previstas", { font: 15, lineLimit: 2 })); },
+    inline: (ctx) => { const b = board(ctx)[0]; return Text(b ? b.line + " às " + hhmm(b.t, ctx.timeZone) : "Sem autocarros", { lineLimit: 1, minScale: 0.6 }); },
+  },
+};

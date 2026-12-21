@@ -1,0 +1,15 @@
+{
+  "level": 3,
+  "use": "personal",
+  "core": "A paragem da Carris Metropolitana mais próxima de quem está na rua, e quanto falta para o próximo autocarro: linha, destino, tempo, hora, tempo real ou programado, frequência, alerta de serviço; botão Paragem seguinte e Atualizar",
+  "asked": "bonito e sofisticado; minutos em vez de segundos; o próximo autocarro em destaque; verde chegada iminente, amarelo próxima, cinzento espera longa, vermelho alerta; português de Portugal",
+  "theme": false,
+  "build": "meeting",
+  "things": ["placa de linha do autocarro", "poste de paragem", "painel de partidas", "bilhete", "mapa de linhas", "semáforo"],
+  "ideas": [
+    {"name": "Instrument numeral", "body": "o tempo que falta em numeral grande de painel, placas de linha azuis e vermelhas, fundo obsidiana", "holds": "numeral = tempo do próximo; placa = linha; pílula verde = chegada iminente", "detail": "sem sombras nem brilho", "own": true, "ground": ["#101419", "#1B2229", "#F4F6F5", "#A1ABA9", "#E8DF79"], "type": "default", "rows": "placa da linha, destino em 2 linhas, hora à direita com sinal", "fit": 5, "calm": false},
+    {"name": "Poste de paragem", "body": "faixa amarela com o nome da paragem sobre lista clara de partidas", "holds": "faixa = paragem e distância; linhas = partidas", "detail": "sem ícones decorativos", "own": true, "ground": ["#F5C400", "#FFFFFF", "#1A1A1A", "#5C5C5C"], "type": "default", "rows": "linha, destino, minutos", "fit": 4, "calm": false},
+    {"name": "Quadro de partidas", "body": "linhas de quadro monoespaçado com colunas de linha, destino e minutos", "holds": "coluna da direita = minutos", "detail": "sem cartões", "own": false, "ground": ["#0B1220", "#162033", "#E6ECF5", "#8FA0B8"], "type": "default", "rows": "colunas alinhadas", "fit": 3, "calm": false},
+    {"name": "Cartão branco", "body": "cartão claro com tinta e um só acento para o tempo", "holds": "acento = tempo do próximo", "detail": "sem placas coloridas", "own": false, "ground": ["#FFFFFF", "#F2F4F7", "#111827", "#6B7280"], "type": "default", "rows": "linha, destino, hora", "fit": 3, "calm": true}
+  ]
+}

@@ -60,7 +60,7 @@ test("alertsFor accepts {entity:[{alert}]}, honours active_period and flags line
 });
 
 // ---- loadData ----
-const fresh = () => ({ state: { here: null, near: [], anchor: null, pick: 0, rows: [], alerts: [], stopAt: 0 }, now: NOW });
+const fresh = () => ({ state: { here: null, near: [], anchor: null, pick: 0, deps: [], notes: [], stopAt: 0 }, now: NOW });
 const here = { latitude: 38.6877, longitude: -9.1470, accuracy: 30 };
 
 function net(log) {
@@ -84,7 +84,7 @@ test("loadData finds the nearest stop and its buses", async () => {
   const ctx = fresh();
   await w.loadData(ctx);
   assert.equal(ctx.state.near[0].id, "021007");
-  assert.equal(ctx.state.rows.length, 1);
+  assert.equal(ctx.state.deps.length, 1);
   assert.equal(log.filter((u) => u.includes("/data/tiles/")).length, 9);
 });
 
@@ -104,7 +104,7 @@ test("loadData outside the network gives empty state, not an error, and asks no 
   w.location = { current: async () => ({ latitude: 41.15, longitude: -8.61, accuracy: 30 }) };
   const ctx = fresh();
   await w.loadData(ctx);
-  assert.deepEqual(J([ctx.state.near, ctx.state.rows, ctx.state.alerts]), [[], [], []]);
+  assert.deepEqual(J([ctx.state.near, ctx.state.deps, ctx.state.notes]), [[], [], []]);
   assert.equal(log.filter((u) => u.includes("/arrivals/")).length, 0);
 });
 
@@ -114,7 +114,8 @@ test("loadData clears old data and rethrows when location is refused", async () 
   await w.loadData(ctx);
   w.location = { current: async () => { throw new Error("denied"); } };
   await assert.rejects(w.loadData(ctx), /denied/);
-  assert.deepEqual(J([ctx.state.near, ctx.state.rows]), [[], []]);
+  assert.deepEqual(J([ctx.state.near, ctx.state.deps]), [[], []]);
+  assert.equal(ctx.state.stopAt, 0); // back to "A ler partidas", the host adds the reason
 });
 
 test("loadData throws when arrivals payload is not a list", async () => {
