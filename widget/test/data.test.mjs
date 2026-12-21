@@ -45,10 +45,10 @@ test("buildRows uses estimate when present and computes frequency", () => {
   assert.equal(rows[0].freq, 13);
 });
 
-test("buildRows shows no frequency with fewer than 3 arrivals and keeps at most 8 rows", () => {
+test("buildRows shows no frequency with fewer than 3 arrivals and keeps 6 per line and destination", () => {
   const a = (k) => ({ line_id: "3535", headsign: "X", scheduled_arrival_unix: S + 60 * k, estimated_arrival_unix: null, observed_arrival_unix: null });
   assert.equal(w.buildRows([a(5), a(15)], NOW, new Set())[0].freq, null);
-  assert.equal(w.buildRows(Array.from({ length: 12 }, (_, i) => a(i + 1)), NOW, new Set()).length, 8);
+  assert.equal(w.buildRows(Array.from({ length: 12 }, (_, i) => a(i + 1)), NOW, new Set()).length, 6);
 });
 
 test("alertsFor matches stop or its lines, both casings", () => {
@@ -96,11 +96,11 @@ test("loadData finds the nearest stop and its buses", async () => {
   assert.equal(log.filter((u) => u.includes("/data/tiles/")).length, 1);
 });
 
-test("loadData does not search tiles again when moved under 250 m", async () => {
+test("loadData does not search tiles again when moved under 60 m", async () => {
   const log = []; w.fetch = net(log); w.location = { current: async () => here };
   const ctx = fresh();
   await w.loadData(ctx);
-  w.location = { current: async () => ({ ...here, latitude: here.latitude + 0.001 }) };
+  w.location = { current: async () => ({ ...here, latitude: here.latitude + 0.0004 }) };
   ctx.now += 60_000;
   await w.loadData(ctx);
   assert.equal(log.filter((u) => u.includes("/data/tiles/")).length, 1);

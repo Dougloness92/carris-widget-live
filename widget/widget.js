@@ -94,7 +94,15 @@ function buildRows(arrivals, nowMs, alertLines) {
     if (ts.length < 3) return null;
     return Math.round(median(ts.slice(1).map((x, i) => (x - ts[i]) / 60)));
   };
-  return live.sort((a, b) => a.t - b.t).slice(0, 8).map((r) => {
+  // Two trips of a line with the same estimate are one bus (seen in the API). Keep 6 per line and destination, not the first 8
+  // of all: iOS can take an hour to load again, and at a busy stop 8 buses are gone in minutes.
+  const seen = new Set(), count = {};
+  return live.sort((a, b) => a.t - b.t).filter((r) => {
+    const k = r.line + "|" + r.dest;
+    if (r.rt && seen.has(k + r.t)) return false;
+    seen.add(k + r.t);
+    return (count[k] = (count[k] || 0) + 1) <= 6;
+  }).slice(0, 80).map((r) => {
     const mins = Math.max(0, Math.round((r.t - nowMs) / 60000));
     return { line: r.line, dest: r.dest, t: r.t, rt: r.rt, mins, tone: tone(mins, alertLines.has(r.line)), freq: freq(r.line) };
   });
@@ -128,26 +136,39 @@ function alertsFor(alerts, stopId, lines, nowMs) {
   return out;
 }
 
-// Arrivals + alerts for the picked stop (also used by the "next stop" button).
-async function loadStop(ctx) {
-  const s = ctx.state;
-  const stop = s.near[s.pick];
-  if (!stop) { s.deps = []; s.notes = []; s.stopAt = ctx.now; return; }
-  const [ra, rl] = await Promise.all([fetch(API + "/arrivals/by_stop/" + stop.id), fetch(API + "/alerts")]);
-  if (!ra.ok) throw new Error("arrivals: HTTP " + ra.status);
-  if (!rl.ok) throw new Error("alerts: HTTP " + rl.status);
-  const arrivals = await ra.json();
+async function fetchRows(stop, now) {
+  const r = await fetch(API + "/arrivals/by_stop/" + stop.id);
+  if (!r.ok) throw new Error("arrivals: HTTP " + r.status);
+  const arrivals = await r.json();
   if (!Array.isArray(arrivals)) throw new Error("arrivals: unexpected payload");
-  s.notes = alertsFor(await rl.json(), stop.id, stop.lines, ctx.now);
-  s.deps = buildRows(arrivals, ctx.now, new Set(s.notes.flatMap((a) => a.lines)));
-  s.stopAt = ctx.now;
+  return buildRows(arrivals, now, new Set());
+}
+
+// Arrivals + alerts for the picked stop. With no bus there in the next hour, and no stop chosen by hand, the nearest one that has some.
+async function loadStop(ctx) {
+  const s = ctx.state, now = ctx.now, shown = s.shown;
+  if (!s.near[s.pick]) { s.deps = []; s.notes = []; s.stopAt = now; return; }
+  const alerts = fetch(API + "/alerts").then((r) => (r.ok ? r.json() : null)).catch(() => null); // extra: never blocks the buses
+  let rows = await fetchRows(s.near[s.pick], now);
+  const soon = (x) => x.length > 0 && x[0].t - now < 3600000;
+  if (!soon(rows) && !s.pin) {
+    const all = await Promise.all(s.near.map((x, i) => (i === s.pick ? rows : fetchRows(x, now).catch(() => []))));
+    const i = all.findIndex(soon);
+    if (i >= 0) { s.pick = i; rows = all[i]; }
+  }
+  const stop = s.near[s.pick], list = await alerts;
+  if (stop.id !== shown) { s.only = null; s.notes = []; }
+  if (list) s.notes = alertsFor(list, stop.id, stop.lines, now);
+  s.shown = stop.id;
+  s.deps = rows;
+  s.stopAt = now;
 }
 
 async function loadData(ctx) {
   const s = ctx.state;
   let p;
   try {
-    p = await location.current({ maxAge: 120, precise: true });
+    p = await location.current({ maxAge: 30, precise: true });
   } catch (e) {
     const had = s.near.length || s.deps.length;
     s.near = []; s.deps = []; s.notes = []; s.here = null; s.anchor = null; s.stopAt = 0; // never show a stale stop as "near you"
@@ -159,16 +180,17 @@ async function loadData(ctx) {
   const lat = p.latitude;
   const lon = p.longitude;
   s.here = { lat, lon, acc: p.accuracy, at: p.timestamp || ctx.now };
-  const a = s.anchor;
-  if (!a || haversineM(a.lat, a.lon, lat, lon) > 250 || ctx.now - a.at > 86400000) {
+  const a = s.anchor, moved = Math.min(250, Math.max(60, p.accuracy || 0)); // stops stand 100 m apart: 60 m matters, GPS noise does not
+  if (!a || haversineM(a.lat, a.lon, lat, lon) > moved || ctx.now - a.at > 86400000) {
     s.near = nearestStops(await fetchTiles(neighbours(tileId(lat, lon))), lat, lon, 5);
     // nothing within the 3x3 guarantee (about 1 km): widen to 5x5 so a sparse area still gets its nearest stop
     if (!s.near.length || s.near[0].d > 1000) s.near = nearestStops(await fetchTiles(neighbours(tileId(lat, lon), 2)), lat, lon, 5);
     s.anchor = { lat, lon, at: ctx.now };
-    s.pick = 0;
+    s.pin = null;
   } else {
-    s.near = s.near.map((x) => ({ ...x, d: haversineM(lat, lon, x.lat, x.lon) }));
+    s.near = s.near.map((x) => ({ ...x, d: haversineM(lat, lon, x.lat, x.lon) })).sort((x, y) => x.d - y.d);
   }
+  s.pick = Math.max(0, s.near.findIndex((x) => x.id === s.pin));
   await loadStop(ctx);
 }
 
@@ -184,7 +206,7 @@ const second = (s, font, o = {}) => t(s, font, "regular", { color: GRAY, ...o })
 const short = (s) => String(s).replace(/\s*\([^)]*\)/g, "").trim() || String(s); // "Cacilhas (Terminal) P10" -> "Cacilhas P10"
 const round = (icon, label, action, hidden, o = {}) => Button({ action, hidden }, Icon(icon, { label, font: 17, color: GRAY, width: 32, height: 32, ...o }));
 const hhmm = (ms, zone) => new Intl.DateTimeFormat("pt-PT", { timeZone: zone, hour: "2-digit", minute: "2-digit" }).format(ms);
-const plate = (l) => ZStack({ width: 44, height: 24 }, RoundedRectangle({ radius: 6, fill: BRAND, width: 44, height: 24 }), t(l, 13, "bold", { monospacedDigit: true, color: BLACK }));
+const plate = (b) => ZStack({ width: 44, height: 24 }, RoundedRectangle({ radius: 6, fill: BRAND, width: 44, height: 24 }), t(b.line, 13, "bold", { monospacedDigit: true, color: BLACK }));
 const mark = (b) => b.alert ? Icon("warning", { font: 17, color: RED, label: "Alerta de serviço" })
   : Icon(b.rt ? "broadcast" : "clock", { font: 17, color: GRAY, label: b.rt ? "Tempo real" : "Horário programado" });
 // Departure time; the next ones get a 2 pt frame so the state is not colour alone
@@ -202,14 +224,17 @@ function numeral(b, now, font) {
   return b.tone === "soon" ? HStack({ background: GREEN, cornerRadius: 10, padding: { horizontal: 8 } }, live) : live;
 }
 
-// Departures still to come, recomputed at each picture so timeline entries drop buses that have gone
+// Departures still to come, worked out for each picture. With 5 or more lines: only the next bus of each line and destination. With a filter: all buses of that line.
 function board(ctx) {
-  const now = ctx.now, flagged = new Set((ctx.state.notes || []).flatMap((a) => a.lines));
-  return (ctx.state.deps || []).filter((r) => r.t >= now - 30000).map((r) => {
+  const s = ctx.state, now = ctx.now, flagged = new Set((s.notes || []).flatMap((a) => a.lines)), old = now - (s.stopAt || 0) > 900000;
+  const live = (s.deps || []).filter((r) => r.t >= now - 30000), on = live.some((r) => r.line === s.only);
+  const first = [...new Map([...live].reverse().map((r) => [r.line + "|" + r.dest, r])).values()];
+  return live.filter((r) => (on ? r.line === s.only : first.length < 5 || first.includes(r))).slice(0, 24).map((r) => {
     const mins = Math.max(0, Math.round((r.t - now) / 60000)), alert = flagged.has(r.line);
-    return { ...r, mins, alert, tone: tone(mins, alert) };
+    return { ...r, rt: r.rt && !old, on, mins, alert, tone: tone(mins, alert) };
   });
 }
+const linesOf = (s, now) => [...new Set((s.deps || []).filter((r) => r.t >= now - 30000).map((r) => r.line))].sort();
 
 // Accuracy that the screen may trust: a fix older than 10 min counts as unknown, so no distance is drawn from it
 const trust = (s, now) => (s.here && now - s.here.at <= 600000 ? s.here.acc : Infinity);
@@ -223,37 +248,51 @@ function where(s, now) {
 
 widget = {
   layout: 2,
-  initialState: { here: null, near: [], anchor: null, pick: 0, deps: [], notes: [], stopAt: 0, locOff: false }, refreshMinutes: 10,
+  initialState: { here: null, near: [], anchor: null, pick: 0, deps: [], notes: [], stopAt: 0, locOff: false, pin: null, shown: null, only: null }, refreshMinutes: 5,
   load: (ctx) => loadData(ctx),
   actions: {
     async refresh(ctx) { await loadData(ctx); },
-    async nextStop(ctx) { const s = ctx.state; if (s.near.length < 2) return; s.pick = (s.pick + 1) % s.near.length; await loadStop(ctx); },
+    async nextStop(ctx) { const s = ctx.state; if (s.near.length < 2) return; s.pick = (s.pick + 1) % s.near.length; s.pin = s.near[s.pick].id; await loadStop(ctx); },
+    // all lines -> first line -> next line -> ... -> all lines
+    async filterLine(ctx) { const l = linesOf(ctx.state, ctx.now); ctx.state.only = l[l.indexOf(ctx.state.only) + 1] ?? null; },
   },
-  leftOut: { small: ["refresh"] },
-  // Every 5 minutes for an hour: buses that left drop out and the colours follow the clock
-  timeline(ctx) { const m0 = Math.floor(ctx.now / 300000) * 300000; return Array.from({ length: 12 }, (_, i) => ({ at: m0 + (i + 1) * 300000 + 1000, state: {} })); },
+  leftOut: { small: ["refresh", "filterLine"] },
+  // Two hours ahead, since iOS can load late: each picture comes right after a bus leaves if it can, but 5 minutes or more after the one before
+  timeline(ctx) {
+    const gone = ((ctx.state && ctx.state.deps) || []).map((r) => r.t + 31000).filter((x) => x > ctx.now), out = [];
+    let last = gone.length && gone[0] < ctx.now + 300000 ? gone[0] : 0;
+    if (last) out.push(last); else last = ctx.now;
+    while (last < ctx.now + 7200000) {
+      const step = last < ctx.now + 3600000 ? 300000 : 600000;
+      last = gone.find((x) => x >= last + step && x < last + 2 * step) || last + step;
+      out.push(last);
+    }
+    return out.map((at) => ({ at, state: {} }));
+  },
   render(ctx) {
     const f = ctx.family, H = ctx.height, now = ctx.now, zone = ctx.timeZone, s = ctx.state;
     const all = board(ctx), top = all[0], wh = where(s, now), solo = s.near.length < 2;
     const nextEnd = round("arrow-right", "Paragem seguinte", "nextStop", solo, EDGE), again = round("arrow-clockwise", "Atualizar", "refresh", false, EDGE);
+    const late = Math.floor((now - s.stopAt) / 60000), age = s.stopAt && late > 15 ? " · há " + (late < 60 ? late + " min" : Math.floor(late / 60) + " h") : "";
     const name = (font) => second(short(wh.name), font, { privacy: true, color: BRAND, weight: "semibold", ...LEFT });
     if (!top) {
       const msg = !s.stopAt ? (s.locOff ? "Sem localização" : "A ler partidas") : !s.near.length ? "Sem paragens por perto" : "Sem autocarros previstos";
       return VStack({ ...ROOT, spacing: 6 }, HStack({ spacing: 4, height: 32 }, Icon("clock", { font: 28, style: "duotone", color: GRAY, fill: LIT }), Spacer({ minLength: 0 }), nextEnd, again),
         Spacer({ minLength: 0 }), t(msg, f === "small" ? 15 : msg.length > 16 ? 20 : 28, "bold", { lineLimit: 3, ...LEFT }), wh.name && f !== "small" ? name(15) : null);
     }
-    const row = (b, h, first) => Link(SITE + wh.id, HStack({ spacing: 8, height: h, maxWidth: "infinity" }, plate(b.line),
+    const row = (b, h, first) => Link(SITE + wh.id, HStack({ spacing: 8, height: h, maxWidth: "infinity" }, plate(b),
       t(short(b.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), HStack({ spacing: 6 }, first ? numeral(b, now, 20) : when(b, zone), mark(b))));
-    if (f === "small") return VStack({ ...ROOT, padding: { horizontal: 4 } }, HStack({ height: 32, spacing: 8 }, plate(top.line), mark(top), Spacer({ minLength: 0 }), nextEnd),
+    const sieve = Button({ action: "filterLine", hidden: linesOf(s, now).length < 2 }, Icon("funnel", { style: top.on ? "fill" : "regular", label: top.on ? "Filtrado por linha" : "Filtrar por linha", font: 17, color: top.on ? BRAND : GRAY, width: 32, height: 32, ...EDGE }));
+    if (f === "small") return VStack({ ...ROOT, padding: { horizontal: 4 } }, HStack({ height: 32, spacing: 8 }, plate(top), mark(top), Spacer({ minLength: 0 }), nextEnd),
       numeral(top, now, 28), Spacer({ minLength: 0 }), t(short(top.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), HStack({ padding: { top: 6 }, maxWidth: "infinity" }, name(13)));
     if (f === "medium") return HStack({ ...ROOT, padding: { horizontal: 4, bottom: 4 }, spacing: 8, align: "top" },
-      List({ id: "deps", spacing: 0 }, Header({ height: 32 }, second(short(wh.name) + (wh.approx ? " · aprox." : ""), 15, { privacy: true, minScale: 0.8, color: BRAND, weight: "semibold", ...LEFT })), all.map((b, i) => row(b, (H - 68) / 2, i === 0))),
-      VStack({ spacing: 8, width: 32, frameAlign: "topTrailing" }, nextEnd, again));
+      List({ id: "deps", spacing: 0 }, Header({ height: 32 }, second(short(wh.name) + (age || (wh.approx ? " · aprox." : "")), 15, { privacy: true, minScale: 0.8, color: BRAND, weight: "semibold", ...LEFT })), all.map((b, i) => row(b, (H - 68) / 2, i === 0))),
+      VStack({ spacing: 8, width: 32, frameAlign: "topTrailing" }, nextEnd, again, sieve));
     // Large, extraLarge and iPad: the next bus on top, then the ones after it
     const xl = f === "extraLarge", wide = f === "extraWide", rest = all.slice(1), go = (...c) => Link(SITE + wh.id, ...c);
     const hero = HStack({ spacing: 16, height: HERO, align: "top", maxWidth: "infinity" },
-      VStack({ align: "leading", spacing: 0, width: 160 }, HStack({ spacing: 8, height: 32 }, HStack({ spacing: 8 }, plate(top.line), mark(top)), Spacer({ minLength: 0 }), nextEnd), go(numeral(top, now, 48))),
-      go(VStack({ align: "leading", spacing: 4, maxWidth: "infinity" }, t(short(top.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), name(13), second(wh.meta, 13, { privacy: true, lineLimit: 2, ...LEFT }))));
+      VStack({ align: "leading", spacing: 0, width: 160 }, HStack({ spacing: 8, height: 32 }, HStack({ spacing: 8 }, plate(top), mark(top)), Spacer({ minLength: 0 }), sieve, nextEnd), go(numeral(top, now, 48))),
+      go(VStack({ align: "leading", spacing: 4, maxWidth: "infinity" }, t(short(top.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), name(13), second(age ? "Dados" + age.slice(2) : wh.meta, 13, { privacy: true, lineLimit: 2, ...LEFT }))));
     // Only in the largest sizes: the other nearby stops, with distance
     const cell = (x) => VStack({ align: "leading", spacing: 6, padding: { horizontal: 8 }, height: 40, maxWidth: "infinity", background: WELL, cornerRadius: 10 },
       t(short(x.name), 13, "semibold", { privacy: true }), second(formatDistance(x.d, trust(s, now)).dist || "—", 13, { privacy: true }));

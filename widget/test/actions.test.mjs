@@ -18,7 +18,7 @@ function net(log) {
 
 test("widget exposes layout 2, refresh and nextStop", () => {
   assert.equal(w.widget.layout, 2);
-  assert.deepEqual(J(Object.keys(w.widget.actions).sort()), ["nextStop", "refresh"]);
+  assert.deepEqual(J(Object.keys(w.widget.actions).sort()), ["filterLine", "nextStop", "refresh"]);
 });
 
 test("nextStop moves to the next nearest stop and loads its buses", async () => {
@@ -53,8 +53,8 @@ test("refresh runs the full load", async () => {
   assert.ok(log.some((u) => u.includes("/arrivals/by_stop/")));
 });
 
-test("timeline gives 12 entries every 5 minutes", () => {
+test("timeline steps every 5 minutes for the first hour", () => {
   const t = w.widget.timeline({ now: NOW });
-  assert.equal(t.length, 12);
+  assert.equal(t.length, 18);
   assert.equal(t[1].at - t[0].at, 300000);
 });
