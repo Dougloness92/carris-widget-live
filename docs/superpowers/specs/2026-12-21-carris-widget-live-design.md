@@ -25,10 +25,10 @@ A rede tem cerca de 12 000 paragens. A lista completa não cabe no widget (limit
 
 ## Formato
 
-`data/tiles/<id>.json`:
+`data/tiles/<id>.json` (`v` é um hash de 12 caracteres do conteúdo das paragens, não uma data: só muda quando a rede muda, e se o hash for igual ao de `meta.json` o construtor não escreve nada):
 
 ```json
-{"v": "2026-12-21", "id": "3868_-732", "stops": [["021007", "Cacilhas (Terminal)", 38.687606, -9.147014, ["3001", "3005"]]]}
+{"v": "3f9a1c0b7d2e", "id": "3868_-732", "stops": [["021007", "Cacilhas (Terminal)", 38.687606, -9.147014, ["3001", "3005"]]]}
 ```
 
 Cada paragem: `[id, nome, lat, lon, linhas]`. Coordenadas com 6 casas decimais. Paragens ordenadas por id, linhas ordenadas, JSON sem espaços. Saída determinística: os mesmos dados dão os mesmos bytes (para o commit semanal só acontecer quando há mudança real).
