@@ -1,5 +1,5 @@
 {
- "skill": "6b450466.87b55b35",
+ "skill": "b2231ac8.ea8cebb8",
  "harness": "1.1",
  "name": "Transit Perto",
  "prompt": "Life OS — Transit: widget da Carris Metropolitana que deteta onde estou, encontra a paragem mais próxima, mostra os autocarros dessa paragem com linha, destino, tempo que falta, hora, tempo real ou programado, frequência e alertas de serviço, atualiza os tempos e tem botões para atualizar e passar à paragem seguinte; verde chegada iminente, amarelo próxima, cinzento espera longa, vermelho alerta; português de Portugal, fuso Europe/Lisbon; o próximo autocarro em destaque, bonito e sofisticado; atualizar mais vezes; filtrar por linha quando a paragem tem muitos autocarros",

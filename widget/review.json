@@ -61,37 +61,37 @@
  },
  "circular": {
   "code": "UBZ",
-  "sees": "Tile with 3001 over 20:15 in white.",
+  "sees": "Small blue lock-screen tile with the line number 3001 on top and the time 20:15 larger below it, both white and centred.",
   "worst": "No word says what the time is.",
   "fault": "none"
  },
  "circular-later": {
   "code": "WAT",
-  "sees": "Tile with 3001 over 20:15 in white.",
+  "sees": "Small blue lock-screen tile with the line number 3001 on top and the time 20:15 larger below it, both white and centred.",
   "worst": "No word says what the time is.",
   "fault": "none"
  },
  "rectangular": {
   "code": "PZA",
-  "sees": "Two lines: 3001 às 20:15 and Almada.",
+  "sees": "Blue lock-screen box with 2 white lines at the left edge: 3001 às 20:15 in semibold, and Almada under it in regular.",
   "worst": "The stop is not named.",
   "fault": "none"
  },
  "rectangular-later": {
   "code": "TCS",
-  "sees": "Two lines: 3001 às 20:15 and Almada.",
+  "sees": "Blue lock-screen box with 2 white lines at the left edge: 3001 às 20:15 in semibold, and Almada under it in regular.",
   "worst": "The stop is not named.",
   "fault": "none"
  },
  "inline": {
   "code": "AZX",
-  "sees": "One line: 3001 às 20:15.",
+  "sees": "One white line of text centred on a blue lock-screen strip: 3001 às 20:15, with nothing else beside it.",
   "worst": "No destination.",
   "fault": "none"
  },
  "inline-later": {
   "code": "QLS",
-  "sees": "One line: 3001 às 20:15.",
+  "sees": "One white line of text centred on a blue lock-screen strip: 3001 às 20:15, with nothing else beside it.",
   "worst": "No destination.",
   "fault": "none"
  }
