@@ -1,0 +1,6 @@
+[
+  {"id": "021007", "long_name": "Cacilhas (Terminal)", "lat": 38.687606, "lon": -9.147014, "line_ids": ["3005", "3001"], "operational_status": "active"},
+  {"id": "020429", "long_name": "Cacilhas (Terminal) P6", "lat": "38.687900", "lon": "-9.147100", "line_ids": ["3535"], "operational_status": "active"},
+  {"id": "099999", "long_name": "Paragem fechada", "lat": 38.6877, "lon": -9.1470, "line_ids": ["3001"], "operational_status": "INACTIVE"},
+  {"id": "060001", "long_name": "Setubal Exemplo", "lat": 38.52, "lon": -8.89, "operational_status": "active"}
+]
