@@ -191,7 +191,7 @@ def test_build_writes_when_enough(tmp_path, monkeypatch):
   - `formatDistance(d: number, accuracy: number): {dist: string|null, walk: string|null}` — `"350 m"` / `"1,2 km"`; `walk` `"5 min a pé"`; nulos conforme os limites de precisão.
   - `tone(mins: number, alert: boolean): "alert"|"soon"|"near"|"far"`.
 
-- [ ] **Step 1: Testes que falham** (`node --test widget/test/`):
+- [ ] **Step 1: Testes que falham** (`node --test widget/test/*.test.mjs`):
 
 ```js
 test("tileId matches shared Python cases", () => {
@@ -220,7 +220,7 @@ test("tone thresholds", () => {
 
 `cases` lê `tests/fixtures/grid_cases.json` (Task 1).
 
-- [ ] **Step 2: Correr** `node --test widget/test/` → FAIL.
+- [ ] **Step 2: Correr** `node --test widget/test/*.test.mjs` → FAIL.
 - [ ] **Step 3: Implementar** as funções; `tileId` usa o mesmo arredondamento a 9 casas que Task 1; distâncias arredondadas a 10 m abaixo de 1 km, km com vírgula decimal.
 - [ ] **Step 4: Correr** → PASS. Correr também `python3 -m pytest -q` (os casos partilhados não mudaram).
 - [ ] **Step 5: Commit** `git commit -m "widget: geo core with shared grid cases"`
@@ -288,7 +288,7 @@ test("alertsFor matches stop or its lines, both casings", () => {
   3. Se `near` vazio: `rows = []`, `alerts = []`, terminar.
   4. Pedir em paralelo `API + "/arrivals/by_stop/" + id` e `API + "/alerts"`; lançar em status não-OK; `alerts = alertsFor(json, id, lines, now)`; `rows = buildRows(arrivals, now, new Set(alerts.flatMap(a => a.lines)))`.
   5. `refreshMinutes: 10`.
-- [ ] **Step 4: Correr** `node --test widget/test/` → PASS.
+- [ ] **Step 4: Correr** `node --test widget/test/*.test.mjs` → PASS.
 - [ ] **Step 5: Commit** `git commit -m "widget: location, tiles, arrivals and alerts"`
 
 ### Task 7: Desenho do widget e botões (via skill iphone-widget-builder)
@@ -311,7 +311,7 @@ test("alertsFor matches stop or its lines, both casings", () => {
   - lockScreen: inline "3001 · 4 min", retangular com 2 linhas.
 - [ ] **Step 3: `replies.json`** com chaves `https://raw.githubusercontent.com/Dougloness92/carris-widget-live/main/data/tiles/3868_-732.json` (paragens de Cacilhas da rede), o resto dos quadrados por `*` como 404 (texto `"404: Not Found"`), chegadas de `021007` e alertas com 1 desvio na linha 3535 — formas iguais às dos testes da Task 6.
 - [ ] **Step 4: Estados a ver nos sheets do check**: dados normais; `accuracy` 1 000 m ("Localização aproximada", sem distância); `near` vazio ("Sem paragens por perto"); `rows` vazio ("Sem autocarros previstos"); paragem com alerta (vermelho).
-- [ ] **Step 5: Correr** `node <skill>/check.mjs /home/claude/carris-widget-live/widget` até passar sem `broken(` nem `cut(`, rever todos os sheets, escrever `review.json`, correr `--page`. Correr também `node --test widget/test/` (o render não pode ter partido as funções testadas).
+- [ ] **Step 5: Correr** `node <skill>/check.mjs /home/claude/carris-widget-live/widget` até passar sem `broken(` nem `cut(`, rever todos os sheets, escrever `review.json`, correr `--page`. Correr também `node --test widget/test/*.test.mjs` (o render não pode ter partido as funções testadas).
 - [ ] **Step 6: Commit** `git add widget && git commit -m "widget: families, buttons and lock screen"` (sem `index.html`, `preview.json`, `replies.json`: adicionar ao `.gitignore`).
 
 ### Task 8: Publicar e documentar
@@ -321,6 +321,6 @@ test("alertsFor matches stop or its lines, both casings", () => {
 - Create: `.gitignore` (`widget/index.html`, `widget/preview.json`, `widget/replies.json`, `widget/sheet-*.png`, `__pycache__/`, `.pytest_cache/`)
 
 - [ ] **Step 1: Publicar** o widget como nova versão do artefacto `5eab817b-0071-41c2-b402-974f2ae50e78`, como o `--page` indicar (nunca um segundo artefacto).
-- [ ] **Step 2: README**: manter a descrição atual e acrescentar "Como funciona" (os 4 passos do widget), "Estrutura" (`data/`, `builder/`, `.github/`, `widget/`), "Privacidade" (parágrafo da spec) e "Correr localmente" (`python3 -m pytest`, `python3 -m builder.build --out data`, `node --test widget/test/`).
-- [ ] **Step 3: Verificação final**: `python3 -m pytest -q` e `node --test widget/test/` → tudo PASS; `data/meta.json` existe com `stops` > 8 000.
+- [ ] **Step 2: README**: manter a descrição atual e acrescentar "Como funciona" (os 4 passos do widget), "Estrutura" (`data/`, `builder/`, `.github/`, `widget/`), "Privacidade" (parágrafo da spec) e "Correr localmente" (`python3 -m pytest`, `python3 -m builder.build --out data`, `node --test widget/test/*.test.mjs`).
+- [ ] **Step 3: Verificação final**: `python3 -m pytest -q` e `node --test widget/test/*.test.mjs` → tudo PASS; `data/meta.json` existe com `stops` > 8 000.
 - [ ] **Step 4: Commit e push** `git commit -m "docs: README and gitignore"`.
