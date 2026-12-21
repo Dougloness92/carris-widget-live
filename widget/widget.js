@@ -51,23 +51,40 @@ function tone(mins, alert) {
 }
 
 // ---- data: tiles, arrivals, alerts ----
-const TILE_URL = "https://raw.githubusercontent.com/Dougloness92/carris-widget-live/main/data/tiles/";
-const META_URL = "https://raw.githubusercontent.com/Dougloness92/carris-widget-live/main/data/meta.json";
+const DATA = "https://raw.githubusercontent.com/Dougloness92/carris-widget-live/main/data/"; // Carris Metropolitana
+const LISBOA = DATA + "lisboa/"; // Carris (Lisbon city): stop ids start with "L", planned times only
 const API = "https://api.carrismetropolitana.pt/v2";
 const MAX_WALK = 800; // metres
 const SITE = "https://www.carrismetropolitana.pt/stops/";
 
 // meta.json lists the squares that exist. Never ask for one that does not: on the iPhone a single 4xx refuses the whole widget.
-async function fetchTiles(ids) {
-  const m = await fetch(META_URL);
-  if (!m.ok) throw new Error("meta: HTTP " + m.status);
-  const have = new Set((await m.json()).ids || []);
-  const parts = await Promise.all(ids.filter((id) => have.has(id)).map(async (id) => {
-    const r = await fetch(TILE_URL + id + ".json");
-    if (!r.ok) throw new Error("tile " + id + ": HTTP " + r.status);
-    return (await r.json()).stops || [];
-  }));
-  return parts.flat();
+async function getJson(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url.split("/").pop() + ": HTTP " + r.status);
+  return r.json();
+}
+async function fetchTiles(ids, base = DATA) {
+  const have = new Set((await getJson(base + "meta.json")).ids || []);
+  return (await Promise.all(ids.filter((id) => have.has(id)).map((id) => getJson(base + "tiles/" + id + ".json")))).flatMap((x) => x.stops || []);
+}
+
+// Planned departures of a Carris Lisboa stop for the next 6 hours, in the shape of the arrivals API. A day's buses run past midnight.
+async function timetable(id, nowMs) {
+  const [meta, f] = await Promise.all([getJson(LISBOA + "meta.json"), getJson(LISBOA + "stops/" + id.slice(1) + ".json")]);
+  const now = nowMs / 1000, out = [];
+  if (!meta.days.some(([t0]) => t0 <= now && now < t0 + 90000)) throw new Error("timetable does not cover today");
+  for (const [t0, services] of meta.days) {
+    if (now < t0 - 21600 || now > t0 + 172800) continue;
+    for (const [route, ...steps] of services.flatMap((x) => f.s[x] || [])) {
+      let m = 0;
+      for (const step of steps) {
+        m += step;
+        const t = t0 + m * 60;
+        if (t > now - 60 && t < now + 21600) out.push({ line_id: f.r[route][0], headsign: f.r[route][1], scheduled_arrival_unix: t });
+      }
+    }
+  }
+  return out;
 }
 
 // Some areas tag line and route ids with an agency: "[BNA17]2029" -> "2029" (the stop index has the bare ids)
@@ -137,10 +154,9 @@ function alertsFor(alerts, stopId, lines, nowMs) {
   return out;
 }
 
+const isLisboa = (stop) => String(stop.id).startsWith("L");
 async function fetchRows(stop, now) {
-  const r = await fetch(API + "/arrivals/by_stop/" + stop.id);
-  if (!r.ok) throw new Error("arrivals: HTTP " + r.status);
-  const arrivals = await r.json();
+  const arrivals = isLisboa(stop) ? await timetable(stop.id, now) : await getJson(API + "/arrivals/by_stop/" + stop.id);
   if (!Array.isArray(arrivals)) throw new Error("arrivals: unexpected payload");
   return buildRows(arrivals, now, new Set());
 }
@@ -149,7 +165,6 @@ async function fetchRows(stop, now) {
 async function loadStop(ctx) {
   const s = ctx.state, now = ctx.now, shown = s.shown;
   if (!s.near[s.pick]) { s.deps = []; s.notes = []; s.stopAt = now; return; }
-  const alerts = fetch(API + "/alerts").then((r) => (r.ok ? r.json() : null)).catch(() => null); // extra: never blocks the buses
   let rows = await fetchRows(s.near[s.pick], now);
   const soon = (x) => x.length > 0 && x[0].t - now < 3600000;
   if (!soon(rows) && !s.pin) {
@@ -157,7 +172,7 @@ async function loadStop(ctx) {
     const i = all.findIndex(soon);
     if (i >= 0) { s.pick = i; rows = all[i]; }
   }
-  const stop = s.near[s.pick], list = await alerts;
+  const stop = s.near[s.pick], list = isLisboa(stop) ? [] : await getJson(API + "/alerts").catch(() => null); // extra: never blocks the buses
   if (stop.id !== shown) { s.only = null; s.notes = []; }
   if (list) s.notes = alertsFor(list, stop.id, stop.lines, now);
   s.shown = stop.id;
@@ -185,8 +200,11 @@ async function loadData(ctx) {
   if (!a || haversineM(a.lat, a.lon, lat, lon) > moved || ctx.now - a.at > 86400000) {
     // Only what is within a 10 minute walk (plus the error of the position): a farther stop is not "near you". The 3x3 squares cover it.
     const reach = MAX_WALK + Math.min(1000, p.accuracy > 150 ? p.accuracy : 0), wide = reach > 1000 ? 2 : 1;
-    s.near = nearestStops(await fetchTiles(neighbours(tileId(lat, lon), wide)), lat, lon, 5).filter((x) => x.d <= reach);
-    s.anchor = { lat, lon, at: ctx.now };
+    const ids = neighbours(tileId(lat, lon), wide), got = await Promise.all([DATA, LISBOA].map((b) => fetchTiles(ids, b).catch((e) => e)));
+    const good = got.filter(Array.isArray);
+    if (!good.length) throw got[0];
+    s.near = nearestStops(good.flat(), lat, lon, 5).filter((x) => x.d <= reach);
+    s.anchor = good.length === 2 ? { lat, lon, at: ctx.now } : null; // one index missing: search again next time
     s.pin = null;
   } else {
     s.near = s.near.map((x) => ({ ...x, d: haversineM(lat, lon, x.lat, x.lon) })).sort((x, y) => x.d - y.d);
@@ -242,9 +260,11 @@ const trust = (s, now) => (s.here && now - s.here.at <= 600000 ? s.here.acc : In
 
 function where(s, now) {
   const st = s.near[s.pick];
-  if (!st) return { id: "", name: "", meta: "", approx: false };
+  if (!st) return { url: SITE, name: "", meta: "", approx: false };
   const d = formatDistance(st.d, trust(s, now));
-  return { id: st.id, name: st.name, approx: !d.dist, meta: d.dist ? [d.dist, d.walk].filter(Boolean).join(" · ") : "Localização aproximada" };
+  // Carris Lisboa has no page for a stop: open it on the map
+  const url = isLisboa(st) ? "https://maps.apple.com/?ll=" + st.lat + "," + st.lon + "&q=" + encodeURIComponent(st.name) : SITE + st.id;
+  return { url, name: st.name, approx: !d.dist, meta: d.dist ? [d.dist, d.walk].filter(Boolean).join(" · ") : "Localização aproximada" };
 }
 
 widget = {
@@ -279,9 +299,9 @@ widget = {
     if (!top) {
       const msg = !s.stopAt ? (s.locOff ? "Sem localização" : "A ler partidas") : !s.near.length ? f === "small" ? "Sem paragens a 800 m" : "Nenhuma paragem a menos de 800 m" : "Sem autocarros previstos";
       return VStack({ ...ROOT, spacing: 6 }, HStack({ spacing: 4, height: 32 }, Icon("clock", { font: 28, style: "duotone", color: GRAY, fill: LIT }), Spacer({ minLength: 0 }), nextEnd, again),
-        Spacer({ minLength: 0 }), t(msg, f === "small" ? 15 : msg.length > 16 ? 20 : 28, "bold", { lineLimit: 4, ...LEFT }), f === "small" ? null : wh.name ? name(15) : s.stopAt ? second("Só inclui a Carris Metropolitana", 15, LEFT) : null);
+        Spacer({ minLength: 0 }), t(msg, f === "small" ? 15 : msg.length > 16 ? 20 : 28, "bold", { lineLimit: 4, ...LEFT }), f === "small" ? null : wh.name ? name(15) : s.stopAt ? second("Carris e Carris Metropolitana", 15, LEFT) : null);
     }
-    const row = (b, h, first) => Link(SITE + wh.id, HStack({ spacing: 8, height: h, maxWidth: "infinity" }, plate(b),
+    const row = (b, h, first) => Link(wh.url, HStack({ spacing: 8, height: h, maxWidth: "infinity" }, plate(b),
       t(short(b.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), HStack({ spacing: 6 }, first ? numeral(b, now, 20) : when(b, zone), mark(b))));
     const sieve = Button({ action: "filterLine", hidden: linesOf(s, now).length < 2 }, Icon("funnel", { style: top.on ? "fill" : "regular", label: top.on ? "Filtrado por linha" : "Filtrar por linha", font: 17, color: top.on ? BRAND : GRAY, width: 32, height: 32, ...EDGE }));
     if (f === "small") return VStack({ ...ROOT, padding: { horizontal: 4 } }, HStack({ height: 32, spacing: 8 }, plate(top), mark(top), Spacer({ minLength: 0 }), nextEnd),
@@ -290,7 +310,7 @@ widget = {
       List({ id: "deps", spacing: 0 }, Header({ height: 32 }, second(short(wh.name) + (age || (wh.approx ? " · aprox." : "")), 15, { privacy: true, minScale: 0.8, color: BRAND, weight: "semibold", ...LEFT })), all.map((b, i) => row(b, (H - 68) / 2, i === 0))),
       VStack({ spacing: 8, width: 32, frameAlign: "topTrailing" }, nextEnd, again, sieve));
     // Large, extraLarge and iPad: the next bus on top, then the ones after it
-    const xl = f === "extraLarge", wide = f === "extraWide", rest = all.slice(1), go = (...c) => Link(SITE + wh.id, ...c);
+    const xl = f === "extraLarge", wide = f === "extraWide", rest = all.slice(1), go = (...c) => Link(wh.url, ...c);
     const hero = HStack({ spacing: 16, height: HERO, align: "top", maxWidth: "infinity" },
       VStack({ align: "leading", spacing: 0, width: 160 }, HStack({ spacing: 8, height: 32 }, HStack({ spacing: 8 }, plate(top), mark(top)), Spacer({ minLength: 0 }), sieve, nextEnd), go(numeral(top, now, 48))),
       go(VStack({ align: "leading", spacing: 4, maxWidth: "infinity" }, t(short(top.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), name(13), second(age ? "Dados" + age.slice(2) : wh.meta, 13, { privacy: true, lineLimit: 2, ...LEFT }))));
@@ -300,8 +320,8 @@ widget = {
     const others = s.near.filter((_, i) => i !== s.pick).slice(0, 4);
     const plats = VStack({ spacing: 8, height: 88, label: "Outras paragens perto" }, others.length ? [HStack({ spacing: 8 }, others.slice(0, 2).map(cell)), HStack({ spacing: 8 }, others.slice(2).map(cell))] : second("Sem outras paragens por perto", 13, LEFT));
     const alert = (s.notes || [])[0];
-    const nt = HStack({ spacing: 12, height: 36, maxWidth: "infinity", align: "top" }, Icon(alert ? "warning" : "check-circle", { font: 17, color: alert ? RED : GREEN, label: alert ? "Alerta de serviço" : "Sem alertas" }),
-      t(alert ? alert.title : top.freq ? "Linha " + top.line + ": a cada " + top.freq + " min" : "Serviço normal nesta paragem", 13, "semibold", { lineLimit: 2, ...LEFT }));
+    const nt = HStack({ spacing: 12, height: 36, maxWidth: "infinity", align: "top" }, Icon(alert ? "warning" : "clock", { font: 17, color: alert ? RED : GRAY, label: alert ? "Alerta de serviço" : "Frequência" }),
+      t(alert ? alert.title : top.freq ? "Linha " + top.line + ": a cada " + top.freq + " min" : isLisboa(s.near[s.pick]) ? "Horário previsto, sem tempo real" : "Serviço normal nesta paragem", 13, "semibold", { lineLimit: 2, ...LEFT }));
     const listH = wide ? H - 40 : H - 40 - HERO - 12 - (xl ? 88 + 12 + 36 + 12 : 0), n = Math.max(1, Math.floor((listH - 32) / 40)), rh = (listH - 32) / n;
     const list = ZStack({ align: "topTrailing" }, List({ id: "deps", spacing: 0 }, Header({ height: 32, padding: { trailing: 32 } }, t(rest.length ? "Seguintes" : "Sem mais partidas", 17, "semibold", LEFT)),
       rest.map((b) => row(b, rh))), again);

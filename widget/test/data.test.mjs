@@ -13,6 +13,7 @@ test("fetchTiles asks only for squares that meta lists, never a missing file", a
   const log = [];
   w.fetch = async (u) => {
     log.push(u);
+    if (u.includes("/lisboa/")) return ok({ ids: [] });
     if (u.endsWith("/data/meta.json")) return ok(META);
     if (u.endsWith("3868_-732.json")) return ok({ stops: [["021007", "Cacilhas", 38.68, -9.14, ["3001"]]] });
     throw new Error("requested a square that meta does not list: " + u);
@@ -74,6 +75,7 @@ const here = { latitude: 38.6877, longitude: -9.1470, accuracy: 30 };
 function net(log) {
   return async (u) => {
     log.push(u);
+    if (u.includes("/lisboa/")) return ok({ ids: [] });
     if (u.endsWith("/data/meta.json")) return ok(META);
     if (u.includes("/data/tiles/")) {
       if (!u.endsWith("3868_-732.json")) throw new Error("requested a square that meta does not list: " + u);
@@ -173,7 +175,8 @@ test("large hides distance for an old fix and says Localização aproximada", ()
 const tileUrls = (log) => log.filter((u) => u.includes("/data/tiles/")).map((u) => u.split("/").pop().replace(".json", ""));
 const world = (ids, stopsByTile, log) => async (u) => {
   log.push(u);
-  if (u.endsWith("/data/meta.json")) return ok({ ids });
+  if (u.includes("/lisboa/")) return ok({ ids: [] });
+    if (u.endsWith("/data/meta.json")) return ok({ ids });
   if (u.includes("/data/tiles/")) return ok({ stops: stopsByTile[u.split("/").pop().replace(".json", "")] || [] });
   if (u.includes("/arrivals/")) return ok([]);
   if (u.endsWith("/alerts")) return ok([]);

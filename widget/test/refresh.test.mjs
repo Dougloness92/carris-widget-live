@@ -11,6 +11,7 @@ const LAT = 38.6877, LON = -9.147, M = 1 / 111195; // 1 m of latitude
 const at = (m) => { w.location = { current: async () => ({ latitude: LAT + m * M, longitude: LON, accuracy: 10, timestamp: NOW }) }; };
 // stops: [id, metres north of the origin]; buses: id -> arrivals
 const net = (stops, buses, o = {}) => async (u) => {
+  if (u.includes("/lisboa/")) return ok({ ids: [] });
   if (u.endsWith("meta.json")) return ok({ ids: ["3868_-732"] });
   if (u.includes("/tiles/")) return ok({ stops: stops.map(([id, m]) => [id, id, LAT + m * M, LON, ["1"]]) });
   if (u.endsWith("/alerts")) return o.alerts || ok([]);

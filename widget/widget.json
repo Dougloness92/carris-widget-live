@@ -2,7 +2,7 @@
  "skill": "b2231ac8.d3864e0b",
  "harness": "1.1",
  "name": "Transit Perto",
- "prompt": "Life OS — Transit: widget da Carris Metropolitana que deteta onde estou, encontra a paragem mais próxima, mostra os autocarros dessa paragem com linha, destino, tempo que falta, hora, tempo real ou programado, frequência e alertas de serviço, atualiza os tempos e tem botões para atualizar e passar à paragem seguinte; verde chegada iminente, amarelo próxima, cinzento espera longa, vermelho alerta; português de Portugal, fuso Europe/Lisbon; o próximo autocarro em destaque, bonito e sofisticado; atualizar mais vezes; filtrar por linha quando a paragem tem muitos autocarros",
+ "prompt": "Life OS — Transit: widget da Carris Metropolitana que deteta onde estou, encontra a paragem mais próxima, mostra os autocarros dessa paragem com linha, destino, tempo que falta, hora, tempo real ou programado, frequência e alertas de serviço, atualiza os tempos e tem botões para atualizar e passar à paragem seguinte; verde chegada iminente, amarelo próxima, cinzento espera longa, vermelho alerta; português de Portugal, fuso Europe/Lisbon; o próximo autocarro em destaque, bonito e sofisticado; atualizar mais vezes; filtrar por linha quando a paragem tem muitos autocarros; mostrar também os autocarros da Carris de Lisboa, os mais próximos de mim",
  "look": {
   "level": 3,
   "style": "Poste Carris",
@@ -15,7 +15,8 @@
  "hosts": [
   "raw.githubusercontent.com",
   "api.carrismetropolitana.pt",
-  "www.carrismetropolitana.pt"
+  "www.carrismetropolitana.pt",
+  "maps.apple.com"
  ],
  "location": true,
  "settings": [],
