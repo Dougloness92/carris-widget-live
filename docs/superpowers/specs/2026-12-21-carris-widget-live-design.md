@@ -94,3 +94,4 @@ Planeador de viagens, pesquisa, favoritos editáveis e definições pedem texto 
 - Alertas em falha não bloqueiam as partidas. Estimativas iguais da mesma linha e destino contam como um só autocarro.
 - Com 5 ou mais linhas, uma fila por linha e destino. Botão de funil: percorre as linhas e volta a todas (`only`).
 - Dados com mais de 15 min mostram a idade e deixam de ter o sinal de tempo real.
+- Limite de distância: só paragens a 800 m ou menos (mais o erro da posição, se passar de 150 m). Substitui o alargamento a 5 × 5 sem limite, que na Penha de França mostrava o Marquês de Pombal, a 1,8 km. A Carris (Lisboa) é outro operador e não está no índice.

@@ -54,6 +54,7 @@ function tone(mins, alert) {
 const TILE_URL = "https://raw.githubusercontent.com/Dougloness92/carris-widget-live/main/data/tiles/";
 const META_URL = "https://raw.githubusercontent.com/Dougloness92/carris-widget-live/main/data/meta.json";
 const API = "https://api.carrismetropolitana.pt/v2";
+const MAX_WALK = 800; // metres
 const SITE = "https://www.carrismetropolitana.pt/stops/";
 
 // meta.json lists the squares that exist. Never ask for one that does not: on the iPhone a single 4xx refuses the whole widget.
@@ -182,9 +183,9 @@ async function loadData(ctx) {
   s.here = { lat, lon, acc: p.accuracy, at: p.timestamp || ctx.now };
   const a = s.anchor, moved = Math.min(250, Math.max(60, p.accuracy || 0)); // stops stand 100 m apart: 60 m matters, GPS noise does not
   if (!a || haversineM(a.lat, a.lon, lat, lon) > moved || ctx.now - a.at > 86400000) {
-    s.near = nearestStops(await fetchTiles(neighbours(tileId(lat, lon))), lat, lon, 5);
-    // nothing within the 3x3 guarantee (about 1 km): widen to 5x5 so a sparse area still gets its nearest stop
-    if (!s.near.length || s.near[0].d > 1000) s.near = nearestStops(await fetchTiles(neighbours(tileId(lat, lon), 2)), lat, lon, 5);
+    // Only what is within a 10 minute walk (plus the error of the position): a farther stop is not "near you". The 3x3 squares cover it.
+    const reach = MAX_WALK + Math.min(1000, p.accuracy > 150 ? p.accuracy : 0), wide = reach > 1000 ? 2 : 1;
+    s.near = nearestStops(await fetchTiles(neighbours(tileId(lat, lon), wide)), lat, lon, 5).filter((x) => x.d <= reach);
     s.anchor = { lat, lon, at: ctx.now };
     s.pin = null;
   } else {
@@ -276,9 +277,9 @@ widget = {
     const late = Math.floor((now - s.stopAt) / 60000), age = s.stopAt && late > 15 ? " · há " + (late < 60 ? late + " min" : Math.floor(late / 60) + " h") : "";
     const name = (font) => second(short(wh.name), font, { privacy: true, color: BRAND, weight: "semibold", ...LEFT });
     if (!top) {
-      const msg = !s.stopAt ? (s.locOff ? "Sem localização" : "A ler partidas") : !s.near.length ? "Sem paragens por perto" : "Sem autocarros previstos";
+      const msg = !s.stopAt ? (s.locOff ? "Sem localização" : "A ler partidas") : !s.near.length ? f === "small" ? "Sem paragens a 800 m" : "Nenhuma paragem a menos de 800 m" : "Sem autocarros previstos";
       return VStack({ ...ROOT, spacing: 6 }, HStack({ spacing: 4, height: 32 }, Icon("clock", { font: 28, style: "duotone", color: GRAY, fill: LIT }), Spacer({ minLength: 0 }), nextEnd, again),
-        Spacer({ minLength: 0 }), t(msg, f === "small" ? 15 : msg.length > 16 ? 20 : 28, "bold", { lineLimit: 3, ...LEFT }), wh.name && f !== "small" ? name(15) : null);
+        Spacer({ minLength: 0 }), t(msg, f === "small" ? 15 : msg.length > 16 ? 20 : 28, "bold", { lineLimit: 4, ...LEFT }), f === "small" ? null : wh.name ? name(15) : s.stopAt ? second("Só inclui a Carris Metropolitana", 15, LEFT) : null);
     }
     const row = (b, h, first) => Link(SITE + wh.id, HStack({ spacing: 8, height: h, maxWidth: "infinity" }, plate(b),
       t(short(b.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), HStack({ spacing: 6 }, first ? numeral(b, now, 20) : when(b, zone), mark(b))));

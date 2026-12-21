@@ -86,3 +86,23 @@ test("timeline has a picture right after each of the next buses leaves, and reac
   assert.ok(t.at(-1) >= NOW + 115 * 60000);
   assert.ok(t.length <= 30 && t.every((x, i) => x > NOW && (!i || x - t[i - 1] >= 300000)));
 });
+
+test("a stop farther than a 10 minute walk is never shown as near", async () => {
+  w.fetch = net([["FAR", 1806]], { FAR: [arr("1704", 5)] }); at(0);
+  const c = fresh(); await w.loadData(c);
+  assert.equal(c.state.near.length, 0);
+  assert.equal(c.state.deps.length, 0);
+});
+
+test("with no bus at the near stop, one that is too far does not take its place", async () => {
+  w.fetch = net([["A", 100], ["FAR", 900]], { A: [], FAR: [arr("2", 5)] }); at(0);
+  const c = fresh(); await w.loadData(c);
+  assert.deepEqual(J(c.state.near.map((x) => x.id)), ["A"]);
+});
+
+test("a rough position widens the limit by its own error", async () => {
+  w.fetch = net([["A", 1300]], { A: [arr("1", 5)] });
+  w.location = { current: async () => ({ latitude: LAT, longitude: LON, accuracy: 1000, timestamp: NOW }) };
+  const c = fresh(); await w.loadData(c);
+  assert.equal(c.state.near.length, 1);
+});

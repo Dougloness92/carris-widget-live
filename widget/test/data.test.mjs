@@ -190,15 +190,6 @@ test("a person 20 m from the east edge of a square gets the stop of the neighbou
   assert.equal(ctx.state.near[0].id, "E1");
 });
 
-test("when nothing is within 1 km the search widens to 5x5 and finds the farther stop", async () => {
-  const log = [];
-  w.fetch = world(["3868_-730"], { "3868_-730": [["FAR", "Far away", 38.6877, -9.1220, ["3001"]]] }, log);
-  w.location = { current: async () => ({ latitude: 38.6877, longitude: -9.1470, accuracy: 20 }) };
-  const ctx = fresh(); await w.loadData(ctx);
-  assert.equal(ctx.state.near[0].id, "FAR");
-  assert.deepEqual(J(tileUrls(log)), ["3868_-730"]);
-});
-
 // ---- the API prefixes line and route ids of some areas with an agency tag: "[BNA17]2029" ----
 test("buildRows shows the line without the agency tag", () => {
   const S = Math.floor(NOW / 1000);
