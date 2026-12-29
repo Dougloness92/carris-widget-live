@@ -223,7 +223,12 @@ const HERO = 100;
 const t = (s, font, weight, o = {}) => Text(String(s), { font, weight, color: INK, lineLimit: 1, ...o });
 const second = (s, font, o = {}) => t(s, font, "regular", { color: GRAY, ...o });
 const short = (s) => String(s).replace(/\s*\([^)]*\)/g, "").trim() || String(s); // "Cacilhas (Terminal) P10" -> "Cacilhas P10"
-const round = (icon, label, action, hidden, o = {}) => Button({ action, hidden }, Icon(icon, { label, font: 17, color: GRAY, width: 32, height: 32, ...o }));
+const round = (icon, label, action, hidden, value, o = {}) => Button({ action, hidden }, Icon(icon, { label, font: 17, color: GRAY, width: 32, height: 32, effect: { value }, ...o }));
+// Movement after a tap: a new stop slides in from the side, a filter fades, new departures come up from below
+const motion = (s, key) => {
+  const id = [(s.near[s.pick] || {}).id, s.only || "", key].join("|");
+  return { id, transition: s.move === "stop" ? "push:trailing" : s.move === "filter" ? "opacity" : "push:bottom", animation: { curve: "snappy", duration: 0.35, value: id } };
+};
 const hhmm = (ms, zone) => new Intl.DateTimeFormat("pt-PT", { timeZone: zone, hour: "2-digit", minute: "2-digit" }).format(ms);
 const plate = (b) => ZStack({ width: 44, height: 24 }, RoundedRectangle({ radius: 6, fill: BRAND, width: 44, height: 24 }), t(b.line, 13, "bold", { monospacedDigit: true, color: BLACK }));
 const mark = (b) => b.alert ? Icon("warning", { font: 17, color: RED, label: "Alerta de serviço" })
@@ -231,7 +236,7 @@ const mark = (b) => b.alert ? Icon("warning", { font: 17, color: RED, label: "Al
 // Departure time; the next ones get a 2 pt frame so the state is not colour alone
 function when(b, zone) {
   const c = b.tone === "alert" ? RED : b.tone === "soon" ? GREEN : b.tone === "near" ? NEAR : GRAY;
-  const x = t("às " + hhmm(b.t, zone), 13, "bold", { monospacedDigit: true, fixedSize: true, color: c });
+  const x = t("às " + hhmm(b.t, zone), 13, "bold", { monospacedDigit: true, fixedSize: true, color: c, contentTransition: "numericText" });
   if (b.tone === "soon") return HStack({ background: GREEN, cornerRadius: 6, padding: { horizontal: 6, vertical: 2 } }, t("às " + hhmm(b.t, zone), 13, "bold", { monospacedDigit: true, fixedSize: true, color: ONGREEN }));
   return b.tone === "far" ? x : HStack({ border: { color: c, width: 2 }, cornerRadius: 6, padding: { horizontal: 6, vertical: 2 } }, x);
 }
@@ -271,13 +276,13 @@ function where(s, now) {
 
 widget = {
   layout: 2,
-  initialState: { here: null, near: [], anchor: null, pick: 0, deps: [], notes: [], stopAt: 0, locOff: false, pin: null, shown: null, only: null }, refreshMinutes: 5,
+  initialState: { here: null, near: [], anchor: null, pick: 0, deps: [], notes: [], stopAt: 0, locOff: false, pin: null, shown: null, only: null, move: null }, refreshMinutes: 5,
   load: (ctx) => loadData(ctx),
   actions: {
-    async refresh(ctx) { await loadData(ctx); },
-    async nextStop(ctx) { const s = ctx.state; if (s.near.length < 2) return; s.pick = (s.pick + 1) % s.near.length; s.pin = s.near[s.pick].id; await loadStop(ctx); },
+    async refresh(ctx) { ctx.state.move = null; await loadData(ctx); },
+    async nextStop(ctx) { const s = ctx.state; if (s.near.length < 2) return; s.move = "stop"; s.pick = (s.pick + 1) % s.near.length; s.pin = s.near[s.pick].id; await loadStop(ctx); },
     // all lines -> first line -> next line -> ... -> all lines
-    async filterLine(ctx) { const l = linesOf(ctx.state, ctx.now); ctx.state.only = l[l.indexOf(ctx.state.only) + 1] ?? null; },
+    async filterLine(ctx) { const l = linesOf(ctx.state, ctx.now); ctx.state.move = "filter"; ctx.state.only = l[l.indexOf(ctx.state.only) + 1] ?? null; },
   },
   leftOut: { small: ["refresh", "filterLine"] },
   // Two hours ahead, since iOS can load late: each picture comes right after a bus leaves if it can, but 5 minutes or more after the one before
@@ -295,7 +300,7 @@ widget = {
   render(ctx) {
     const f = ctx.family, H = ctx.height, now = ctx.now, zone = ctx.timeZone, s = ctx.state;
     const all = board(ctx), top = all[0], wh = where(s, now), solo = s.near.length < 2;
-    const nextEnd = round("arrow-right", "Paragem seguinte", "nextStop", solo, EDGE), again = round("arrow-clockwise", "Atualizar", "refresh", false, EDGE);
+    const nextEnd = round("arrow-right", "Paragem seguinte", "nextStop", solo, s.pick, EDGE), again = round("arrow-clockwise", "Atualizar", "refresh", false, s.stopAt, EDGE);
     const late = Math.floor((now - s.stopAt) / 60000), age = s.stopAt && late > 15 ? " · há " + (late < 60 ? late + " min" : Math.floor(late / 60) + " h") : "";
     const head = short(wh.name) + (age || (wh.approx ? " · aprox." : ""));
     const name = (font, lines = 1) => second(short(wh.name), font, { lineLimit: lines, lineGap: 0, privacy: true, color: BRAND, weight: "semibold", ...LEFT });
@@ -304,20 +309,21 @@ widget = {
       return VStack({ ...ROOT, spacing: 6 }, HStack({ spacing: 4, height: 32 }, Icon("clock", { font: 28, style: "duotone", color: GRAY, fill: LIT }), Spacer({ minLength: 0 }), nextEnd, again),
         Spacer({ minLength: 0 }), t(msg, f === "small" ? 15 : msg.length > 16 ? 20 : 28, "bold", { lineLimit: 4, ...LEFT }), f === "small" ? null : wh.name ? name(15) : s.stopAt ? second("Carris e Carris Metropolitana", 15, LEFT) : null);
     }
-    const row = (b, h, first) => Link(wh.url, HStack({ spacing: 8, height: h, maxWidth: "infinity" }, plate(b),
+    const row = (b, h, first) => Link(wh.url, motion(s, b.line + b.dest + b.t), HStack({ spacing: 8, height: h, maxWidth: "infinity" }, plate(b),
       t(short(b.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), HStack({ spacing: 6 }, first ? numeral(b, now, 20, zone) : when(b, zone), mark(b))));
-    const sieve = Button({ action: "filterLine", hidden: linesOf(s, now).length < 2 }, Icon("funnel", { style: top.on ? "fill" : "regular", label: top.on ? "Filtrado por linha" : "Filtrar por linha", font: 17, color: top.on ? BRAND : GRAY, width: 32, height: 32, ...EDGE }));
+    const sieve = Button({ action: "filterLine", hidden: linesOf(s, now).length < 2 }, Icon("funnel", { style: top.on ? "fill" : "regular", label: top.on ? "Filtrado por linha" : "Filtrar por linha", font: 17, color: top.on ? BRAND : GRAY, width: 32, height: 32, effect: { value: s.only || "" }, ...EDGE }));
     const long = short(wh.name).length > 16; // a long stop name takes 2 lines in small
     if (f === "small") return VStack({ ...ROOT, padding: { horizontal: 4 } }, HStack({ height: 32, spacing: 8 }, plate(top), mark(top), Spacer({ minLength: 0 }), nextEnd),
-      numeral(top, now, 28, zone), Spacer({ minLength: 0 }), t(short(top.dest), 13, "semibold", { lineLimit: long ? 1 : 2, ...LEFT }), HStack({ padding: { top: long ? 4 : 6 }, maxWidth: "infinity" }, name(13, long ? 2 : 1)));
+      VStack({ align: "leading", spacing: 0, maxWidth: "infinity", maxHeight: "infinity", ...motion(s, top.line + top.dest + top.t) }, numeral(top, now, 28, zone), Spacer({ minLength: 0 }),
+        t(short(top.dest), 13, "semibold", { lineLimit: long ? 1 : 2, ...LEFT }), HStack({ padding: { top: long ? 4 : 6 }, maxWidth: "infinity" }, name(13, long ? 2 : 1))));
     if (f === "medium") return HStack({ ...ROOT, padding: { horizontal: 4, bottom: 4 }, spacing: 8, align: "top" },
       List({ id: "deps", spacing: 0 }, Header({ height: 32 }, second(head, head.length > 16 ? 13 : 15, { privacy: true, lineLimit: 2, lineGap: 0, color: BRAND, weight: "semibold", ...LEFT })), all.map((b, i) => row(b, (H - 68) / 2, i === 0))),
       VStack({ spacing: 8, width: 32, frameAlign: "topTrailing" }, nextEnd, again, sieve));
     // Large, extraLarge and iPad: the next bus on top, then the ones after it
     const xl = f === "extraLarge", wide = f === "extraWide", rest = all.slice(1), go = (...c) => Link(wh.url, ...c);
     const hero = HStack({ spacing: 16, height: HERO, align: "top", maxWidth: "infinity" },
-      VStack({ align: "leading", spacing: 0, width: 160 }, HStack({ spacing: 8, height: 32 }, HStack({ spacing: 8 }, plate(top), mark(top)), Spacer({ minLength: 0 }), sieve, nextEnd), go(numeral(top, now, 48, zone))),
-      go(VStack({ align: "leading", spacing: 4, maxWidth: "infinity" }, t(short(top.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), name(13, 2), second(age ? "Dados" + age.slice(2) : wh.meta, 13, { privacy: true, lineLimit: 2, ...LEFT }))));
+      VStack({ align: "leading", spacing: 0, width: 160 }, HStack({ spacing: 8, height: 32 }, HStack({ spacing: 8 }, plate(top), mark(top)), Spacer({ minLength: 0 }), sieve, nextEnd), go(VStack({ align: "leading", ...motion(s, "n" + top.line + top.t) }, numeral(top, now, 48, zone)))),
+      go(VStack({ align: "leading", spacing: 4, maxWidth: "infinity", ...motion(s, "d" + top.line + top.dest) }, t(short(top.dest), 13, "semibold", { lineLimit: 2, ...LEFT }), name(13, 2), second(age ? "Dados" + age.slice(2) : wh.meta, 13, { privacy: true, lineLimit: 2, ...LEFT }))));
     // Only in the largest sizes: the other nearby stops, with distance
     const cell = (x) => VStack({ align: "leading", spacing: 6, height: 40, maxWidth: "infinity", frameAlign: "leading" },
       t(short(x.name), 13, "semibold", { privacy: true }), second(formatDistance(x.d, trust(s, now)).dist || "—", 13, { privacy: true }));
